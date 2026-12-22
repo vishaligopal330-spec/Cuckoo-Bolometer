@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuckoo Bolometer</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #151923;
+    color: white;
+    text-align: center;
+}
+
+header {
+    padding: 25px;
+    background: #292536;
+    border-bottom: 3px solid #d49a42;
+}
+
+h1 {
+    color: #f4bd63;
+}
+
+.game-area {
+    max-width: 850px;
+    margin: 35px auto;
+    padding: 25px;
+    background: #252b36;
+    border: 2px solid #b58a49;
+    border-radius: 15px;
+}
+
+.chamber {
+    padding: 35px 15px;
+    margin: 20px 0;
+    background: #10151e;
+    border: 2px solid #77613e;
+    border-radius: 12px;
+}
+
+button {
+    padding: 12px 22px;
+    margin: 8px;
+    background: #d49a42;
+    color: #171717;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #f4bd63;
+}
+
+.status {
+    color: #f4bd63;
+    font-size: 18px;
+}
+
+footer {
+    padding: 20px;
+    color: #aaa;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🕰️ Cuckoo Bolometer</h1>
+    <p>The Clockmaker's Hidden Heat Mystery</p>
+</header>
+
+<div class="game-area">
+
+    <h2>Level 1: Heat Sensor Chamber</h2>
+
+    <div class="chamber">
+        <h2>⚙️ Pendulum Sensor Room</h2>
+        <p>Find the hidden heat source!</p>
+        <h1>🌡️</h1>
+        <p class="status" id="status">
+            Sensor is waiting...
+        </p>
+    </div>
+
+    <button onclick="startGame()">
+        Start Level 1
+    </button>
+
+</div>
+
+<footer>
+    G1626 | Cuckoo Bolometer Logic Game
+</footer>
+
+<script>
+
+function startGame() {
+    document.getElementById("status").innerText =
+        "Level 1 Started! Aim your sensor carefully.";
+}
+
+</script>
+
+</body>
+</html>
