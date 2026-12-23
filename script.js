@@ -31,6 +31,7 @@
     const player = {
         x: 480,
         floorY: 440,
+        halfWidth: 17,
         facing: 1,
         velocityX: 0,
         walkPhase: 0,
@@ -88,6 +89,16 @@
     const chimes = [
         { id: 1, x: 255, y: 378, frequency: 523.25, ringingUntil: 0, nextAvailableAt: 0 },
         { id: 2, x: 755, y: 378, frequency: 659.25, ringingUntil: 0, nextAvailableAt: 0 }
+    ];
+    const solidObjects = [
+        ...chimes.map((chime) => ({
+            left: chime.x - 20,
+            right: chime.x + 20,
+            top: chime.y - 38,
+            bottom: chime.y + 9
+        })),
+        { left: 69, right: 87, top: 364, bottom: 396 },
+        { left: 865, right: 883, top: 364, bottom: 396 }
     ];
     let audioContext = null;
 
@@ -1182,12 +1193,41 @@
             player.velocityX = 0;
         }
 
-        player.x += player.velocityX * delta;
-        if (player.x < 34 || player.x > scene.width - 34) {
-            player.x = Math.max(34, Math.min(scene.width - 34, player.x));
+        const nextX = player.x + player.velocityX * delta;
+        const collisionX = resolvePlayerCollisions(nextX);
+        if (Math.abs(collisionX - nextX) > 0.01) {
             player.velocityX = 0;
         }
+        player.x = collisionX;
         player.walkPhase += Math.abs(player.velocityX) * delta * 0.05;
+    }
+
+    function resolvePlayerCollisions(nextX) {
+        let resolvedX = Math.max(
+            34,
+            Math.min(scene.width - 34, nextX)
+        );
+        const playerTop = player.floorY - 64;
+
+        for (const object of solidObjects) {
+            if (playerTop >= object.bottom || player.floorY <= object.top) {
+                continue;
+            }
+
+            const leftEdge = object.left - player.halfWidth;
+            const rightEdge = object.right + player.halfWidth;
+            if (resolvedX > leftEdge && resolvedX < rightEdge) {
+                resolvedX = player.x <= leftEdge
+                    ? leftEdge
+                    : player.x >= rightEdge
+                        ? rightEdge
+                        : player.x - leftEdge <= rightEdge - player.x
+                            ? leftEdge
+                            : rightEdge;
+            }
+        }
+
+        return resolvedX;
     }
 
     function updateSensors(delta) {
