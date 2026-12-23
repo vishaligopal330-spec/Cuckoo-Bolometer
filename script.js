@@ -38,6 +38,20 @@
     };
 
     const gravity = 980;
+    const sensors = [
+        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 300 }, intensity: 0, detected: false },
+        { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false }
+    ];
+    const sensorCards = sensors.map((sensor) => ({
+        card: document.getElementById(`sensor-card-${sensor.id}`),
+        selection: document.getElementById(`sensor-selection-${sensor.id}`),
+        direction: document.getElementById(`sensor-direction-${sensor.id}`),
+        reading: document.getElementById(`sensor-reading-${sensor.id}`),
+        meter: document.getElementById(`sensor-meter-${sensor.id}`),
+        meterFill: document.getElementById(`sensor-meter-fill-${sensor.id}`)
+    }));
+    const sensorAimKeys = new Set();
+    let activeSensorIndex = 0;
     const chimeDuration = 1.6;
     const chimes = [
         { x: 255, y: 378, frequency: 523.25, ringingUntil: 0, nextAvailableAt: 0 },
@@ -76,6 +90,7 @@
         drawWorkshopDecor();
         drawChimes();
         drawPendulum();
+        drawSensorBeams();
         drawPlayer();
         drawDust();
         drawInstrumentReadout();
@@ -598,6 +613,51 @@
         context.restore();
     }
 
+    function drawSensorBeams() {
+        for (let i = 0; i < sensors.length; i += 1) {
+            const sensor = sensors[i];
+            const selected = i === activeSensorIndex;
+            const originX = player.x + sensor.offsetX;
+            const originY = player.floorY - 38;
+            const beamLength = 420;
+            const endX = originX + Math.cos(sensor.angle) * beamLength;
+            const endY = originY + Math.sin(sensor.angle) * beamLength;
+            const beam = context.createLinearGradient(originX, originY, endX, endY);
+            const beamColor = selected ? "244, 211, 145" : "120, 180, 165";
+            beam.addColorStop(0, `rgba(${beamColor}, ${selected ? 0.62 : 0.35})`);
+            beam.addColorStop(1, `rgba(${beamColor}, 0)`);
+
+            context.save();
+            context.globalAlpha = 0.24 + sensor.intensity * 0.48;
+            context.strokeStyle = beam;
+            context.lineWidth = selected ? 2.5 : 1.5;
+            context.setLineDash(selected ? [7, 8] : [3, 10]);
+            context.beginPath();
+            context.moveTo(originX, originY);
+            context.lineTo(endX, endY);
+            context.stroke();
+            context.setLineDash([]);
+            context.restore();
+
+            if (sensor.intensity > 0.32) {
+                const glow = context.createRadialGradient(
+                    sensor.source.x,
+                    sensor.source.y,
+                    1,
+                    sensor.source.x,
+                    sensor.source.y,
+                    30
+                );
+                glow.addColorStop(0, `rgba(255, 207, 123, ${sensor.intensity * 0.65})`);
+                glow.addColorStop(1, "rgba(255, 135, 62, 0)");
+                context.fillStyle = glow;
+                context.beginPath();
+                context.arc(sensor.source.x, sensor.source.y, 30, 0, Math.PI * 2);
+                context.fill();
+            }
+        }
+    }
+
     function drawPlayer() {
         const moving = Math.abs(player.velocityX) > 8;
         const step = moving ? Math.sin(player.walkPhase) * 4 : 0;
@@ -667,6 +727,16 @@
         context.moveTo(0, -39);
         context.lineTo(0, -20);
         context.stroke();
+        for (let i = 0; i < sensors.length; i += 1) {
+            const selected = i === activeSensorIndex;
+            context.fillStyle = selected ? "#f5d58b" : "#7ba99b";
+            context.beginPath();
+            context.arc(i === 0 ? -8 : 8, -37, selected ? 4 : 3, 0, Math.PI * 2);
+            context.fill();
+            context.strokeStyle = "#2b211b";
+            context.lineWidth = 1;
+            context.stroke();
+        }
         context.fillStyle = "#d5b16b";
         context.beginPath();
         context.arc(0, -32, 2, 0, Math.PI * 2);
@@ -753,6 +823,70 @@
             player.velocityX = 0;
         }
         player.walkPhase += Math.abs(player.velocityX) * delta * 0.05;
+    }
+
+    function updateSensors(delta) {
+        const aimLeft = sensorAimKeys.has("j") || sensorAimKeys.has("arrowup");
+        const aimRight = sensorAimKeys.has("l") || sensorAimKeys.has("arrowdown");
+        const direction = Number(aimRight) - Number(aimLeft);
+        const sensor = sensors[activeSensorIndex];
+        sensor.angle = Math.max(
+            -Math.PI + 0.28,
+            Math.min(-0.28, sensor.angle + direction * 1.35 * delta)
+        );
+        updateSensorReadings();
+    }
+
+    function updateSensorReadings() {
+        for (let i = 0; i < sensors.length; i += 1) {
+            const sensor = sensors[i];
+            const originX = player.x + sensor.offsetX;
+            const originY = player.floorY - 38;
+            const targetAngle = Math.atan2(
+                sensor.source.y - originY,
+                sensor.source.x - originX
+            );
+            const angleDifference = Math.atan2(
+                Math.sin(sensor.angle - targetAngle),
+                Math.cos(sensor.angle - targetAngle)
+            );
+            const previousDetection = sensor.detected;
+            sensor.intensity = Math.max(0, 1 - Math.abs(angleDifference) / 0.42);
+            sensor.detected = sensor.intensity >= 0.9;
+
+            const ui = sensorCards[i];
+            const isSelected = i === activeSensorIndex;
+            const reading = sensor.detected
+                ? "HEAT SOURCE FOUND"
+                : sensor.intensity >= 0.62
+                    ? "STRONG HEAT"
+                    : sensor.intensity >= 0.34
+                        ? "WARM SIGNAL"
+                        : sensor.intensity >= 0.1
+                            ? "FAINT SIGNAL"
+                            : "SEARCHING";
+            ui.card.classList.toggle("is-selected", isSelected);
+            ui.card.classList.toggle("is-detected", sensor.detected);
+            ui.selection.textContent = isSelected ? "SELECTED" : "STANDBY";
+            ui.direction.textContent = getSensorDirection(sensor.angle);
+            ui.reading.textContent = reading;
+            ui.meter.setAttribute("aria-valuenow", String(Math.round(sensor.intensity * 100)));
+            ui.meter.setAttribute("aria-valuetext", `${Math.round(sensor.intensity * 100)} percent`);
+            ui.meterFill.style.width = `${Math.round(sensor.intensity * 100)}%`;
+
+            if (sensor.detected && !previousDetection) {
+                status.textContent = `Node ${sensor.id} detects a hidden heat source!`;
+            }
+        }
+    }
+
+    function getSensorDirection(angle) {
+        const deviation = angle + Math.PI / 2;
+        const degrees = Math.round(Math.abs(deviation) * (180 / Math.PI));
+        if (degrees < 2) {
+            return "UP";
+        }
+        return `${deviation < 0 ? "LEFT" : "RIGHT"} ${degrees}°`;
     }
 
     function drawInstrumentReadout() {
@@ -843,15 +977,27 @@
         }
         scene.elapsed += delta;
         updatePlayer(delta);
+        updateSensors(delta);
         scene.lastFrame = timestamp;
         drawScene();
         scene.animationId = window.requestAnimationFrame(animate);
     }
 
     const movementKeys = new Set(["arrowleft", "arrowright", "a", "d"]);
+    const sensorAimControls = new Set(["j", "l", "arrowup", "arrowdown"]);
     window.addEventListener("keydown", (event) => {
         const key = event.key.toLowerCase();
         if (!scene.started) {
+            return;
+        }
+        if (key === "1" || key === "2") {
+            event.preventDefault();
+            if (!event.repeat) {
+                activeSensorIndex = Number(key) - 1;
+                status.textContent = `Node ${key} selected. Aim with J / L or Up / Down.`;
+                updateSensorReadings();
+                drawScene();
+            }
             return;
         }
         if (key === "e") {
@@ -859,6 +1005,11 @@
             if (!event.repeat) {
                 activateNearestChime();
             }
+            return;
+        }
+        if (sensorAimControls.has(key)) {
+            event.preventDefault();
+            sensorAimKeys.add(key);
             return;
         }
         if (!movementKeys.has(key)) {
@@ -869,11 +1020,14 @@
     });
 
     window.addEventListener("keyup", (event) => {
-        player.keys.delete(event.key.toLowerCase());
+        const key = event.key.toLowerCase();
+        player.keys.delete(key);
+        sensorAimKeys.delete(key);
     });
 
     window.addEventListener("blur", () => {
         player.keys.clear();
+        sensorAimKeys.clear();
     });
 
     startButton.addEventListener("click", () => {
@@ -887,6 +1041,7 @@
             status.textContent = "Game paused";
             startButton.textContent = "Resume game";
             player.keys.clear();
+            sensorAimKeys.clear();
             player.velocityX = 0;
             window.cancelAnimationFrame(scene.animationId);
             drawScene();
@@ -909,5 +1064,6 @@
     });
 
     window.addEventListener("resize", resizeCanvas);
+    updateSensorReadings();
     resizeCanvas();
 })();

@@ -243,6 +243,96 @@ h1 {
     text-align: right;
 }
 
+.sensor-readouts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.sensor-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+    min-width: 0;
+    padding: 10px 13px;
+    border: 1px solid #554b3b;
+    border-radius: 8px;
+    background: rgb(15 18 20 / 62%);
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.sensor-card.is-selected {
+    border-color: #b98d52;
+    background: rgb(48 37 25 / 70%);
+    box-shadow: inset 3px 0 #d9ae68;
+}
+
+.sensor-card.is-detected {
+    border-color: #d9ae68;
+    box-shadow: inset 3px 0 #e8c879, 0 0 18px rgb(224 182 103 / 14%);
+}
+
+.sensor-card-heading {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    color: #d5b77f;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+}
+
+.sensor-selection {
+    color: #8d887d;
+    font-size: 0.6rem;
+}
+
+.sensor-card.is-selected .sensor-selection {
+    color: #edcc8c;
+}
+
+.sensor-direction,
+.sensor-reading {
+    margin: 0;
+}
+
+.sensor-direction {
+    color: #f1e4cc;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.98rem;
+}
+
+.sensor-reading {
+    align-self: center;
+    color: #aba79e;
+    font-size: 0.76rem;
+    text-align: right;
+}
+
+.sensor-card.is-detected .sensor-reading {
+    color: #f0d48e;
+    font-weight: 700;
+}
+
+.sensor-meter {
+    grid-column: 1 / -1;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #100f0e;
+}
+
+.sensor-meter span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #82633b, #f3cb76);
+    transition: width 100ms linear;
+}
+
 .canvas-frame {
     overflow: hidden;
     border: 1px solid #716044;
@@ -317,6 +407,10 @@ footer {
 
     .game-shell {
         padding-top: 32px;
+    }
+
+    .sensor-readouts {
+        grid-template-columns: 1fr;
     }
 
     .game-toolbar,
