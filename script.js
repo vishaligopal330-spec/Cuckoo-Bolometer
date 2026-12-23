@@ -38,6 +38,9 @@
     };
 
     const gravity = 980;
+    const pendulumLength = 252;
+    const pendulumAmplitude = 0.44;
+    const pendulumFrequency = Math.sqrt(gravity / pendulumLength);
     const sensors = [
         { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 310 }, intensity: 0, detected: false },
         { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false }
@@ -62,12 +65,22 @@
         phase: "expanding",
         progress: 0.5
     };
+    const puzzle = {
+        stage: 0,
+        sourcesFound: [false, false]
+    };
+    const puzzleStepLabel = document.getElementById("puzzle-step");
+    const puzzleInstruction = document.getElementById("puzzle-instruction");
+    const puzzleProgress = document.getElementById("puzzle-progress");
+    const puzzleProgressText = document.getElementById("puzzle-progress-text");
+    const puzzleProgressFill = document.getElementById("puzzle-progress-fill");
+    const pendulumMotionLabel = document.getElementById("pendulum-motion");
     const sensorAimKeys = new Set();
     let activeSensorIndex = 0;
     const chimeDuration = 1.6;
     const chimes = [
-        { x: 255, y: 378, frequency: 523.25, ringingUntil: 0, nextAvailableAt: 0 },
-        { x: 755, y: 378, frequency: 659.25, ringingUntil: 0, nextAvailableAt: 0 }
+        { id: 1, x: 255, y: 378, frequency: 523.25, ringingUntil: 0, nextAvailableAt: 0 },
+        { id: 2, x: 755, y: 378, frequency: 659.25, ringingUntil: 0, nextAvailableAt: 0 }
     ];
     let audioContext = null;
 
@@ -89,6 +102,7 @@
 
     function drawScene() {
         updateAmbient();
+        updatePendulumIndicator();
         const { width, height } = scene;
         const gradient = context.createLinearGradient(0, 0, width, height);
         gradient.addColorStop(0, "#211810");
@@ -282,6 +296,69 @@
             "aria-valuetext",
             `${value} degrees Celsius, ${ambient.phase}`
         );
+    }
+
+    function updatePuzzleDisplay() {
+        const steps = [
+            {
+                label: "CHAMBER A · SENSOR CALIBRATION",
+                instruction: "Aim Node 1 at Chamber A to find its hidden heat source."
+            },
+            {
+                label: "CHAMBER A · TIMED CHIME",
+                instruction: "Ring the LEFT chime as the pendulum swings LEFT during EXPANSION."
+            },
+            {
+                label: "CHAMBER B · SENSOR CALIBRATION",
+                instruction: "Aim Node 2 at Chamber B to find its hidden heat source."
+            },
+            {
+                label: "CHAMBER B · TIMED CHIME",
+                instruction: "Ring the RIGHT chime as the pendulum swings RIGHT during CONTRACTION."
+            },
+            {
+                label: "ATTIC MECHANISM · COMPLETE",
+                instruction: "Both chambers are synchronized. The clockmaker's puzzle is solved!"
+            }
+        ];
+        const current = steps[puzzle.stage];
+        const completed = Math.min(puzzle.stage, 4);
+
+        puzzleStepLabel.textContent = current.label;
+        puzzleInstruction.textContent = current.instruction;
+        puzzleProgressText.textContent = `${completed} / 4 COMPLETE`;
+        puzzleProgressFill.style.width = `${completed * 25}%`;
+        puzzleProgress.setAttribute("aria-valuenow", String(completed));
+        puzzleProgress.setAttribute("aria-valuetext", `${completed} of 4 puzzle steps complete`);
+    }
+
+    function advancePuzzleProgress() {
+        if (puzzle.stage === 0 && puzzle.sourcesFound[0]) {
+            puzzle.stage = 1;
+        } else if (puzzle.stage === 2 && puzzle.sourcesFound[1]) {
+            puzzle.stage = 3;
+        }
+        updatePuzzleDisplay();
+    }
+
+    function getPendulumDirection() {
+        const angularVelocity = Math.cos(scene.elapsed * pendulumFrequency) *
+            pendulumAmplitude * pendulumFrequency;
+        if (Math.abs(angularVelocity) < 0.08) {
+            return "turning";
+        }
+        return angularVelocity < 0 ? "left" : "right";
+    }
+
+    function updatePendulumIndicator() {
+        const direction = getPendulumDirection();
+        const label = direction === "turning"
+            ? "AT TURNING POINT"
+            : `SWINGING ${direction.toUpperCase()}`;
+        pendulumMotionLabel.textContent = label;
+        pendulumMotionLabel.classList.toggle("is-left", direction === "left");
+        pendulumMotionLabel.classList.toggle("is-right", direction === "right");
+        pendulumMotionLabel.classList.toggle("is-turning", direction === "turning");
     }
 
     function drawGear(x, y, radius, teeth, rotation, color) {
@@ -649,11 +726,9 @@
     function drawPendulum() {
         const anchorX = scene.width / 2;
         const anchorY = 146;
-        const length = 252;
-        const frequency = Math.sqrt(gravity / length);
-        const angle = Math.sin(scene.elapsed * frequency) * 0.44;
-        const bobX = anchorX + Math.sin(angle) * length;
-        const bobY = anchorY + Math.cos(angle) * length;
+        const angle = Math.sin(scene.elapsed * pendulumFrequency) * pendulumAmplitude;
+        const bobX = anchorX + Math.sin(angle) * pendulumLength;
+        const bobY = anchorY + Math.cos(angle) * pendulumLength;
 
         context.save();
         context.lineCap = "round";
@@ -971,6 +1046,8 @@
             ui.meterFill.style.width = `${Math.round(sensor.intensity * 100)}%`;
 
             if (sensor.detected && !previousDetection) {
+                puzzle.sourcesFound[i] = true;
+                advancePuzzleProgress();
                 status.textContent = `Node ${sensor.id} detects a hidden heat source!`;
             } else if (!sensor.detected && previousDetection) {
                 status.textContent = `Node ${sensor.id} lost the heat signal.`;
@@ -1037,6 +1114,43 @@
         }
     }
 
+    function coordinatePuzzle(chime) {
+        if (puzzle.stage === 0) {
+            return "Aim Node 1 at Chamber A to reveal its heat before ringing the chime.";
+        }
+        if (puzzle.stage === 2) {
+            return "Aim Node 2 at Chamber B to reveal its heat before ringing the chime.";
+        }
+        if (puzzle.stage === 4) {
+            return "The attic puzzle is solved. The chime echoes through the workshop.";
+        }
+
+        const isFirstChamber = puzzle.stage === 1;
+        const expectedChimeId = isFirstChamber ? 1 : 2;
+        const requiredPhase = isFirstChamber ? "expanding" : "contracting";
+        const requiredDirection = isFirstChamber ? "left" : "right";
+        const chamberName = isFirstChamber ? "Chamber A" : "Chamber B";
+
+        if (chime.id !== expectedChimeId) {
+            return `Use the ${isFirstChamber ? "left" : "right"} chime for ${chamberName}.`;
+        }
+        if (ambient.phase !== requiredPhase) {
+            return `Wait for the attic to begin ${requiredPhase === "expanding" ? "expanding" : "contracting"}.`;
+        }
+        if (getPendulumDirection() !== requiredDirection) {
+            return `Wait for the pendulum to swing ${requiredDirection}.`;
+        }
+
+        puzzle.stage += 1;
+        advancePuzzleProgress();
+        if (puzzle.stage === 4) {
+            return "Both chambers synchronized! The attic puzzle is solved.";
+        }
+        return puzzle.stage === 3
+            ? `${chamberName} synchronized! Node 2 is ready; ring the right chime at the correct time.`
+            : `${chamberName} synchronized! Now tune Node 2 to Chamber B.`;
+    }
+
     function activateNearestChime() {
         let closestChime = null;
         let closestDistance = Infinity;
@@ -1058,7 +1172,7 @@
 
         closestChime.ringingUntil = scene.elapsed + chimeDuration;
         closestChime.nextAvailableAt = scene.elapsed + 0.55;
-        status.textContent = "A bright chime rings through the attic.";
+        status.textContent = coordinatePuzzle(closestChime);
         playChimeSound(closestChime.frequency).catch((error) => {
             status.textContent = "The chime rang, but the sound could not be played.";
             console.error("Could not play the mechanical chime.", error);
@@ -1162,6 +1276,7 @@
     });
 
     window.addEventListener("resize", resizeCanvas);
+    updatePuzzleDisplay();
     updateSensorReadings();
     resizeCanvas();
 })();

@@ -426,6 +426,85 @@ h1 {
     letter-spacing: 0.04em;
 }
 
+.puzzle-objective {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 18px;
+    margin-bottom: 16px;
+    padding: 13px 15px 11px;
+    border: 1px solid #665033;
+    border-radius: 9px;
+    background:
+        radial-gradient(ellipse at 0 0, rgb(160 110 52 / 13%), transparent 58%),
+        linear-gradient(110deg, #211b17, #171a1b);
+}
+
+.puzzle-copy {
+    min-width: 0;
+}
+
+.puzzle-kicker {
+    margin: 0 0 5px;
+    color: #d1a766;
+    font-size: 0.63rem;
+    font-weight: 700;
+    letter-spacing: 0.17em;
+}
+
+.puzzle-instruction {
+    margin: 0;
+    color: #e8dfce;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.94rem;
+    line-height: 1.4;
+}
+
+.puzzle-readiness {
+    display: grid;
+    justify-items: end;
+    gap: 5px;
+    color: #a7a094;
+    font-size: 0.61rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+.pendulum-state {
+    color: #e4c078;
+}
+
+.pendulum-state.is-left {
+    color: #d7bd86;
+}
+
+.pendulum-state.is-right {
+    color: #e4c078;
+}
+
+.pendulum-state.is-turning {
+    color: #9da2a0;
+}
+
+.puzzle-progress {
+    grid-column: 1 / -1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #0e1010;
+}
+
+.puzzle-progress span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #987346, #efd08b);
+    box-shadow: 0 0 10px rgb(224 181 106 / 50%);
+    transition: width 300ms ease;
+}
+
 .canvas-frame {
     overflow: hidden;
     border: 1px solid #716044;
@@ -510,6 +589,15 @@ footer {
         align-items: stretch;
         flex-direction: column;
         gap: 10px;
+    }
+
+    .puzzle-objective {
+        grid-template-columns: 1fr;
+    }
+
+    .puzzle-readiness {
+        grid-template-columns: 1fr 1fr;
+        justify-items: start;
     }
 
     .game-toolbar,

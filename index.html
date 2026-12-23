@@ -30,6 +30,7 @@
         <h2 id="instructions-title">Instructions</h2>
         <p>Press Play to set the pendulum in motion. Explore with A / D or the Left / Right arrows. Use 1 / 2 to select a bolometer node, then hold J / L or Up / Down to aim it toward a heat source. Stand beside a mechanical chime and press E to ring it.</p>
         <p>Ambient temperature cycles between 12 °C and 36 °C, driving expansion as the attic warms and contraction as it cools.</p>
+        <p>Each chamber needs its heat source and a correctly timed chime strike. Watch the puzzle panel to coordinate the pendulum swing and ambient phase.</p>
         <p>Use <strong>Pause game</strong> whenever you want to stop and take in the details.</p>
         <button id="close-instructions" type="button">Back to title</button>
     </dialog>
@@ -89,6 +90,20 @@
                         <span>12 °C · CONTRACTED</span>
                         <span>36 °C · EXPANDED</span>
                     </div>
+                </div>
+            </section>
+
+            <section class="puzzle-objective" aria-label="Attic mechanism puzzle">
+                <div class="puzzle-copy">
+                    <p class="puzzle-kicker" id="puzzle-step">ATTIC MECHANISM · STEP 1 OF 4</p>
+                    <p class="puzzle-instruction" id="puzzle-instruction" aria-live="polite">Aim Node 1 at Chamber A to find its hidden heat source.</p>
+                </div>
+                <div class="puzzle-readiness">
+                    <span class="pendulum-state" id="pendulum-motion">SWINGING RIGHT</span>
+                    <span id="puzzle-progress-text">0 / 4 COMPLETE</span>
+                </div>
+                <div class="puzzle-progress" id="puzzle-progress" role="progressbar" aria-label="Puzzle progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                    <span id="puzzle-progress-fill"></span>
                 </div>
             </section>
 
