@@ -38,6 +38,12 @@
     };
 
     const gravity = 980;
+    const chimeDuration = 1.6;
+    const chimes = [
+        { x: 255, y: 378, frequency: 523.25, ringingUntil: 0, nextAvailableAt: 0 },
+        { x: 755, y: 378, frequency: 659.25, ringingUntil: 0, nextAvailableAt: 0 }
+    ];
+    let audioContext = null;
 
     function resizeCanvas() {
         const bounds = canvas.getBoundingClientRect();
@@ -68,6 +74,7 @@
         drawAtticWindow();
         drawWallClocks();
         drawWorkshopDecor();
+        drawChimes();
         drawPendulum();
         drawPlayer();
         drawDust();
@@ -382,6 +389,118 @@
         context.restore();
     }
 
+    function drawChimes() {
+        for (const chime of chimes) {
+            const isRinging = scene.elapsed < chime.ringingUntil;
+            const age = isRinging ? chimeDuration - (chime.ringingUntil - scene.elapsed) : 0;
+            const nearby = scene.started && Math.abs(player.x - chime.x) < 70;
+
+            context.save();
+            context.fillStyle = "#332216";
+            context.fillRect(chime.x - 20, chime.y - 38, 40, 47);
+            context.strokeStyle = "#a5783f";
+            context.lineWidth = 2;
+            context.strokeRect(chime.x - 20, chime.y - 38, 40, 47);
+            context.fillStyle = "#d4ad68";
+            for (const boltX of [-13, 13]) {
+                context.beginPath();
+                context.arc(chime.x + boltX, chime.y - 30, 2, 0, Math.PI * 2);
+                context.fill();
+            }
+            drawGear(
+                chime.x,
+                chime.y - 28,
+                11,
+                8,
+                scene.elapsed * (isRinging ? 5 : 0.35),
+                "#a27a44"
+            );
+
+            const bellSwing = isRinging ? Math.sin(age * 27) * 0.12 : 0;
+            context.translate(chime.x, chime.y - 4);
+            context.rotate(bellSwing);
+            const bell = context.createLinearGradient(-17, 0, 17, 0);
+            bell.addColorStop(0, "#79502a");
+            bell.addColorStop(0.45, "#f0cd7e");
+            bell.addColorStop(1, "#8d5d30");
+            context.fillStyle = bell;
+            context.beginPath();
+            context.moveTo(-8, 0);
+            context.lineTo(-10, 7);
+            context.quadraticCurveTo(-16, 11, -16, 17);
+            context.lineTo(16, 17);
+            context.quadraticCurveTo(16, 11, 10, 7);
+            context.lineTo(8, 0);
+            context.closePath();
+            context.fill();
+            context.strokeStyle = "#f0cb7b";
+            context.lineWidth = 1.5;
+            context.stroke();
+            context.fillStyle = "#d6ac65";
+            context.beginPath();
+            context.ellipse(0, 17, 17, 3, 0, 0, Math.PI * 2);
+            context.fill();
+            context.strokeStyle = "#aa7b42";
+            context.lineWidth = 2;
+            context.beginPath();
+            context.moveTo(0, 7);
+            context.lineTo(0, 21);
+            context.stroke();
+            context.fillStyle = "#efce86";
+            context.beginPath();
+            context.arc(0, 22, 3, 0, Math.PI * 2);
+            context.fill();
+            context.restore();
+
+            if (isRinging) {
+                context.save();
+                context.globalAlpha = Math.max(0, 1 - age / chimeDuration);
+                context.shadowColor = "#f3c66e";
+                context.shadowBlur = 16;
+                context.strokeStyle = "#fff0c1";
+                context.lineWidth = 3;
+                context.beginPath();
+                context.arc(chime.x, chime.y + 4, 27 + age * 28, 0, Math.PI * 2);
+                context.stroke();
+                context.shadowBlur = 0;
+                context.globalAlpha *= 0.65;
+                context.beginPath();
+                context.arc(chime.x, chime.y + 4, 18 + age * 20, 0, Math.PI * 2);
+                context.stroke();
+                for (let i = 0; i < 6; i += 1) {
+                    const sparkAngle = (i / 6) * Math.PI * 2 + age * 2;
+                    const sparkRadius = 30 + age * 18;
+                    context.fillStyle = "#ffe6aa";
+                    context.beginPath();
+                    context.arc(
+                        chime.x + Math.cos(sparkAngle) * sparkRadius,
+                        chime.y + 4 + Math.sin(sparkAngle) * sparkRadius,
+                        2,
+                        0,
+                        Math.PI * 2
+                    );
+                    context.fill();
+                }
+                context.restore();
+            }
+
+            if (nearby) {
+                context.save();
+                context.fillStyle = "rgb(24 17 12 / 90%)";
+                context.fillRect(chime.x - 34, chime.y - 68, 68, 20);
+                context.strokeStyle = "#c69b5a";
+                context.lineWidth = 1;
+                context.strokeRect(chime.x - 34, chime.y - 68, 68, 20);
+                context.fillStyle = "#f0d39a";
+                context.font = "bold 11px Arial";
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                context.fillText("E  RING", chime.x, chime.y - 58);
+                context.restore();
+            }
+        }
+    }
+
     function drawCandle(x, y) {
         context.save();
         const glow = context.createRadialGradient(x, y - 23, 2, x, y - 23, 54);
@@ -653,6 +772,67 @@
         context.restore();
     }
 
+    async function playChimeSound(frequency) {
+        if (typeof window.AudioContext !== "function") {
+            status.textContent = "The chime rang, but audio is unavailable in this browser.";
+            return;
+        }
+        if (!audioContext) {
+            audioContext = new window.AudioContext();
+        }
+        if (audioContext.state === "suspended") {
+            await audioContext.resume();
+        }
+
+        const now = audioContext.currentTime;
+        const partials = [
+            { ratio: 1, volume: 0.2, decay: 2.2 },
+            { ratio: 2.76, volume: 0.075, decay: 1.4 },
+            { ratio: 5.4, volume: 0.035, decay: 0.9 }
+        ];
+        for (const partial of partials) {
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.type = "sine";
+            oscillator.frequency.setValueAtTime(frequency * partial.ratio, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(partial.volume, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + partial.decay);
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            oscillator.start(now);
+            oscillator.stop(now + partial.decay + 0.02);
+        }
+    }
+
+    function activateNearestChime() {
+        let closestChime = null;
+        let closestDistance = Infinity;
+        for (const chime of chimes) {
+            const distance = Math.abs(player.x - chime.x);
+            if (distance < closestDistance) {
+                closestChime = chime;
+                closestDistance = distance;
+            }
+        }
+        if (!closestChime || closestDistance >= 70) {
+            status.textContent = "Move beside a chime, then press E to ring it.";
+            return;
+        }
+        if (scene.elapsed < closestChime.nextAvailableAt) {
+            status.textContent = "The chime is still resonating.";
+            return;
+        }
+
+        closestChime.ringingUntil = scene.elapsed + chimeDuration;
+        closestChime.nextAvailableAt = scene.elapsed + 0.55;
+        status.textContent = "A bright chime rings through the attic.";
+        playChimeSound(closestChime.frequency).catch((error) => {
+            status.textContent = "The chime rang, but the sound could not be played.";
+            console.error("Could not play the mechanical chime.", error);
+        });
+    }
+
     function animate(timestamp) {
         if (!scene.started) {
             return;
@@ -671,7 +851,17 @@
     const movementKeys = new Set(["arrowleft", "arrowright", "a", "d"]);
     window.addEventListener("keydown", (event) => {
         const key = event.key.toLowerCase();
-        if (!scene.started || !movementKeys.has(key)) {
+        if (!scene.started) {
+            return;
+        }
+        if (key === "e") {
+            event.preventDefault();
+            if (!event.repeat) {
+                activateNearestChime();
+            }
+            return;
+        }
+        if (!movementKeys.has(key)) {
             return;
         }
         event.preventDefault();
