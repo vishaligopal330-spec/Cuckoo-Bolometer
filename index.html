@@ -43,9 +43,15 @@
 
         <section class="game-panel" aria-label="Game area">
             <div class="game-toolbar">
-                <div>
-                    <p class="level-label" id="level-label">LEVEL 1 · INTRODUCTION</p>
-                    <h2>The Clockmaker's Attic</h2>
+                <div class="game-toolbar-heading">
+                    <div>
+                        <p class="level-label" id="level-label">LEVEL 1 · INTRODUCTION</p>
+                        <h2>The Clockmaker's Attic</h2>
+                    </div>
+                    <div class="score-display" role="group" aria-label="Current score">
+                        <span>SCORE</span>
+                        <strong id="score-value" aria-live="polite">0</strong>
+                    </div>
                 </div>
                 <p class="status" id="game-status" aria-live="polite">Find both hidden heat sources</p>
             </div>

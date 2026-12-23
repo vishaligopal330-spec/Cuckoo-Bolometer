@@ -11,6 +11,7 @@
     const instructionsDialog = document.getElementById("instructions-dialog");
     const closeInstructionsButton = document.getElementById("close-instructions");
     const context = canvas.getContext("2d");
+    const scoreValue = document.getElementById("score-value");
 
     if (!context) {
         status.textContent = "Canvas is not available in this browser.";
@@ -72,6 +73,7 @@
         phase: "expanding",
         progress: 0.5
     };
+    const score = { total: 0, awards: new Set() };
     const level = { number: 1, sourcesFound: [false, false] };
     const levelLabel = document.getElementById("level-label");
     const levelStepLabel = document.getElementById("level-step");
@@ -406,6 +408,14 @@
         const foundCount = level.sourcesFound.filter(Boolean).length;
         const activeCount = getActiveSensorCount();
         const complete = foundCount === activeCount;
+        if (complete) {
+            if (level.number === 1) {
+                awardPoints(150, "level-1-complete");
+            } else {
+                awardPoints(250, "level-2-puzzle");
+                awardPoints(200, "level-2-complete");
+            }
+        }
         const levelName = `LEVEL ${level.number}`;
         levelLabel.textContent = complete ? `${levelName} · COMPLETE` : `${levelName} · ${level.number === 1 ? "INTRODUCTION" : "ADVANCED"}`;
         gamePanel.classList.toggle("is-level-two", level.number === 2);
@@ -432,6 +442,16 @@
             sensorCards[i].card.hidden = i >= activeCount;
         }
         updateSensorReadings(0);
+    }
+
+    function awardPoints(points, awardId) {
+        if (score.awards.has(awardId)) {
+            return;
+        }
+
+        score.awards.add(awardId);
+        score.total += points;
+        scoreValue.textContent = score.total.toLocaleString();
     }
 
     function getActiveSensorCount() {
@@ -1347,11 +1367,15 @@
             if (sensor.detected && !sensor.discovered) {
                 sensor.discovered = true;
                 level.sourcesFound[i] = true;
+                awardPoints(100, `heat-source-${level.number}-${i + 1}`);
                 updateLevelDisplay();
                 const sourceNames = ["Chamber A", "Chamber B", "Cuckoo weight 1", "Cuckoo weight 2"];
-                status.textContent = level.sourcesFound.length === activeCount && level.sourcesFound.every(Boolean)
-                    ? `All ${activeCount} heat sources found!`
-                    : `${sourceNames[i]} detected! ${activeCount - level.sourcesFound.filter(Boolean).length} left to find.`;
+                const remaining = activeCount - level.sourcesFound.filter(Boolean).length;
+                status.textContent = remaining === 0
+                    ? level.number === 1
+                        ? `Both sources found! +100 points; Level 1 complete bonus +150.`
+                        : `Puzzle solved! +100 points; puzzle bonus +250; Level 2 bonus +200.`
+                    : `${sourceNames[i]} detected! +100 points. ${remaining} left to find.`;
             }
         }
     }
