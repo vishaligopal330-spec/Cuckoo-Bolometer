@@ -50,6 +50,18 @@
         meter: document.getElementById(`sensor-meter-${sensor.id}`),
         meterFill: document.getElementById(`sensor-meter-fill-${sensor.id}`)
     }));
+    const ambientPanel = document.getElementById("ambient-panel");
+    const ambientTemperatureLabel = document.getElementById("ambient-temperature");
+    const ambientPhaseLabel = document.getElementById("ambient-phase");
+    const ambientMeter = document.getElementById("ambient-meter");
+    const ambientMeterFill = document.getElementById("ambient-meter-fill");
+    const ambient = {
+        minimum: 12,
+        maximum: 36,
+        temperature: 24,
+        phase: "expanding",
+        progress: 0.5
+    };
     const sensorAimKeys = new Set();
     let activeSensorIndex = 0;
     const chimeDuration = 1.6;
@@ -76,6 +88,7 @@
     }
 
     function drawScene() {
+        updateAmbient();
         const { width, height } = scene;
         const gradient = context.createLinearGradient(0, 0, width, height);
         gradient.addColorStop(0, "#211810");
@@ -200,6 +213,9 @@
     }
 
     function drawDarkChamber(x, y, width, height, designation) {
+        const thermalDelta = ambient.temperature - 24;
+        width += thermalDelta * 0.22;
+        height += thermalDelta * 0.18;
         const left = x - width / 2;
         const top = y - height / 2;
         context.save();
@@ -243,6 +259,29 @@
         context.textAlign = "center";
         context.fillText(`SEALED CHAMBER ${designation}`, x, top + height - 4);
         context.restore();
+    }
+
+    function updateAmbient() {
+        const cycle = (scene.elapsed / 40) * Math.PI * 2;
+        ambient.temperature = 24 + Math.sin(cycle) * 12;
+        ambient.progress = (ambient.temperature - ambient.minimum) /
+            (ambient.maximum - ambient.minimum);
+        ambient.phase = Math.cos(cycle) >= 0 ? "expanding" : "contracting";
+
+        const phaseText = ambient.phase === "expanding"
+            ? "EXPANDING · WARMING"
+            : "CONTRACTING · COOLING";
+        const value = ambient.temperature.toFixed(1);
+        ambientPanel.classList.toggle("is-expanding", ambient.phase === "expanding");
+        ambientPanel.classList.toggle("is-contracting", ambient.phase === "contracting");
+        ambientTemperatureLabel.textContent = `${value} °C`;
+        ambientPhaseLabel.textContent = phaseText;
+        ambientMeterFill.style.width = `${Math.round(ambient.progress * 100)}%`;
+        ambientMeter.setAttribute("aria-valuenow", String(Math.round(ambient.temperature)));
+        ambientMeter.setAttribute(
+            "aria-valuetext",
+            `${value} degrees Celsius, ${ambient.phase}`
+        );
     }
 
     function drawGear(x, y, radius, teeth, rotation, color) {

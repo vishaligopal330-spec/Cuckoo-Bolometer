@@ -333,6 +333,99 @@ h1 {
     transition: width 100ms linear;
 }
 
+.ambient-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 16px;
+    padding: 12px 15px;
+    border: 1px solid #554b3b;
+    border-radius: 9px;
+    background: linear-gradient(105deg, rgb(19 24 28 / 94%), rgb(30 26 21 / 88%));
+    transition: border-color 300ms ease, box-shadow 300ms ease;
+}
+
+.ambient-panel.is-expanding {
+    border-color: #9c7242;
+    box-shadow: inset 3px 0 #d9a95c;
+}
+
+.ambient-panel.is-contracting {
+    border-color: #587a83;
+    box-shadow: inset 3px 0 #80aeb8;
+}
+
+.ambient-copy {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    gap: 2px 12px;
+    flex: 0 0 auto;
+}
+
+.ambient-label {
+    grid-column: 1 / -1;
+    color: #b6a27d;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+}
+
+.ambient-copy strong {
+    color: #f0dfc0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.25rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.ambient-phase {
+    color: #d7ad6d;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.is-contracting .ambient-phase {
+    color: #9cc4ca;
+}
+
+.ambient-meter-wrap {
+    flex: 1 1 240px;
+    min-width: 100px;
+}
+
+.ambient-meter {
+    height: 9px;
+    overflow: hidden;
+    border: 1px solid #0b0d0e;
+    border-radius: 9px;
+    background: #0b0d0e;
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 80%);
+}
+
+.ambient-meter span {
+    display: block;
+    width: 50%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #6398a5 0%, #b1a66e 50%, #e4934e 78%, #d85e42 100%);
+    box-shadow: 0 0 9px rgb(222 151 73 / 48%);
+    transition: width 200ms linear;
+}
+
+.ambient-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 5px;
+    color: #888980;
+    font-size: 0.56rem;
+    letter-spacing: 0.04em;
+}
+
 .canvas-frame {
     overflow: hidden;
     border: 1px solid #716044;
@@ -411,6 +504,12 @@ footer {
 
     .sensor-readouts {
         grid-template-columns: 1fr;
+    }
+
+    .ambient-panel {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
     }
 
     .game-toolbar,

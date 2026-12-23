@@ -29,6 +29,7 @@
         <p class="title-kicker">A NOTE FROM THE CLOCKMAKER</p>
         <h2 id="instructions-title">Instructions</h2>
         <p>Press Play to set the pendulum in motion. Explore with A / D or the Left / Right arrows. Use 1 / 2 to select a bolometer node, then hold J / L or Up / Down to aim it toward a heat source. Stand beside a mechanical chime and press E to ring it.</p>
+        <p>Ambient temperature cycles between 12 °C and 36 °C, driving expansion as the attic warms and contraction as it cools.</p>
         <p>Use <strong>Pause game</strong> whenever you want to stop and take in the details.</p>
         <button id="close-instructions" type="button">Back to title</button>
     </dialog>
@@ -73,6 +74,23 @@
                     </div>
                 </section>
             </div>
+
+            <section class="ambient-panel is-expanding" id="ambient-panel" aria-label="Attic ambient temperature">
+                <div class="ambient-copy">
+                    <span class="ambient-label">ATTIC AMBIENT</span>
+                    <strong id="ambient-temperature">24.0 °C</strong>
+                    <span class="ambient-phase" id="ambient-phase">EXPANDING · WARMING</span>
+                </div>
+                <div class="ambient-meter-wrap">
+                    <div class="ambient-meter" id="ambient-meter" role="meter" aria-label="Ambient temperature" aria-valuemin="12" aria-valuemax="36" aria-valuenow="24" aria-valuetext="24 degrees Celsius, expanding">
+                        <span id="ambient-meter-fill"></span>
+                    </div>
+                    <div class="ambient-scale" aria-hidden="true">
+                        <span>12 °C · CONTRACTED</span>
+                        <span>36 °C · EXPANDED</span>
+                    </div>
+                </div>
+            </section>
 
             <div class="canvas-frame">
                 <canvas id="game-canvas" aria-label="Explore the clockmaker's attic with the keyboard while a pendulum swings">
