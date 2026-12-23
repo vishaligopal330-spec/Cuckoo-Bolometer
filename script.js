@@ -39,7 +39,7 @@
 
     const gravity = 980;
     const sensors = [
-        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 300 }, intensity: 0, detected: false },
+        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 310 }, intensity: 0, detected: false },
         { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false }
     ];
     const sensorCards = sensors.map((sensor) => ({
@@ -173,6 +173,9 @@
             context.stroke();
         }
 
+        drawDarkChamber(347, 310, 126, 140, "A");
+        drawDarkChamber(665, 320, 162, 174, "B");
+
         context.fillStyle = "#241911";
         context.fillRect(0, 438, width, height - 438);
         const floor = context.createLinearGradient(0, 438, 0, height);
@@ -193,6 +196,52 @@
         drawGear(347, 310, 48, 14, -0.15, "#9a713c");
         drawGear(665, 320, 66, 16, 0.12, "#80613a");
         drawGear(741, 292, 27, 12, 0.1, "#b08a4d");
+        context.restore();
+    }
+
+    function drawDarkChamber(x, y, width, height, designation) {
+        const left = x - width / 2;
+        const top = y - height / 2;
+        context.save();
+        context.fillStyle = "rgb(0 0 0 / 48%)";
+        context.fillRect(left - 4, top - 4, width + 8, height + 8);
+        context.fillStyle = "#39291b";
+        context.fillRect(left, top, width, height);
+        context.strokeStyle = "#735638";
+        context.lineWidth = 3;
+        context.strokeRect(left, top, width, height);
+
+        const recess = context.createLinearGradient(left, top, left + width, top + height);
+        recess.addColorStop(0, "#111416");
+        recess.addColorStop(0.5, "#080d10");
+        recess.addColorStop(1, "#17130f");
+        context.fillStyle = recess;
+        context.fillRect(left + 8, top + 8, width - 16, height - 16);
+        context.strokeStyle = "rgb(194 151 87 / 38%)";
+        context.lineWidth = 1;
+        context.strokeRect(left + 11, top + 11, width - 22, height - 22);
+
+        context.strokeStyle = "rgb(149 127 92 / 18%)";
+        for (let ventX = left + 17; ventX < left + width - 12; ventX += 12) {
+            context.beginPath();
+            context.moveTo(ventX, top + 15);
+            context.lineTo(ventX, top + height - 15);
+            context.stroke();
+        }
+
+        context.fillStyle = "#d0a361";
+        for (const boltX of [left + 7, left + width - 7]) {
+            for (const boltY of [top + 7, top + height - 7]) {
+                context.beginPath();
+                context.arc(boltX, boltY, 2, 0, Math.PI * 2);
+                context.fill();
+            }
+        }
+
+        context.fillStyle = "#b18b54";
+        context.font = "bold 8px Arial";
+        context.textAlign = "center";
+        context.fillText(`SEALED CHAMBER ${designation}`, x, top + height - 4);
         context.restore();
     }
 
@@ -639,21 +688,29 @@
             context.setLineDash([]);
             context.restore();
 
-            if (sensor.intensity > 0.32) {
+            if (sensor.intensity > 0.62) {
+                const reveal = sensor.detected ? 0.8 : sensor.intensity * 0.35;
                 const glow = context.createRadialGradient(
                     sensor.source.x,
                     sensor.source.y,
                     1,
                     sensor.source.x,
                     sensor.source.y,
-                    30
+                    sensor.detected ? 38 : 28
                 );
-                glow.addColorStop(0, `rgba(255, 207, 123, ${sensor.intensity * 0.65})`);
+                glow.addColorStop(0, `rgba(255, 207, 123, ${reveal})`);
+                glow.addColorStop(0.42, "rgba(255, 135, 62, 0.2)");
                 glow.addColorStop(1, "rgba(255, 135, 62, 0)");
-                context.fillStyle = glow;
                 context.beginPath();
-                context.arc(sensor.source.x, sensor.source.y, 30, 0, Math.PI * 2);
+                context.fillStyle = glow;
+                context.arc(sensor.source.x, sensor.source.y, sensor.detected ? 38 : 28, 0, Math.PI * 2);
                 context.fill();
+                if (sensor.detected) {
+                    context.fillStyle = "#fff0bd";
+                    context.beginPath();
+                    context.arc(sensor.source.x, sensor.source.y, 4, 0, Math.PI * 2);
+                    context.fill();
+                }
             }
         }
     }
@@ -876,6 +933,8 @@
 
             if (sensor.detected && !previousDetection) {
                 status.textContent = `Node ${sensor.id} detects a hidden heat source!`;
+            } else if (!sensor.detected && previousDetection) {
+                status.textContent = `Node ${sensor.id} lost the heat signal.`;
             }
         }
     }
