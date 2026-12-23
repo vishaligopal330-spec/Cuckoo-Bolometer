@@ -42,14 +42,14 @@
     const pendulumAmplitude = 0.44;
     const pendulumFrequency = Math.sqrt(gravity / pendulumLength);
     const cuckooWeights = [
-        { anchorX: 260, x: 260, y: 265, phase: 0, speed: 1.15 },
-        { anchorX: 700, x: 700, y: 265, phase: Math.PI * 0.78, speed: 0.96 }
+        { anchorX: 260, x: 260, y: 265, phase: 0, horizontalPhase: 0, speed: 1.15, horizontalSpeed: 0.72, swingWidth: 104 },
+        { anchorX: 700, x: 700, y: 265, phase: Math.PI * 0.78, horizontalPhase: 0.16, speed: 0.96, horizontalSpeed: 0.46, swingWidth: 86 }
     ];
     const sensors = [
-        { id: 1, offsetX: -12, angle: -Math.PI / 2, source: { x: 347, y: 310 }, activePhases: ["expanding", "hotHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
-        { id: 2, offsetX: -4, angle: -Math.PI / 2, source: { x: 665, y: 320 }, activePhases: ["contracting", "coldHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
-        { id: 3, offsetX: 4, angle: -Math.PI / 2, source: { x: 260, y: 265 }, activePhases: ["pulseRise"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
-        { id: 4, offsetX: 12, angle: -Math.PI / 2, source: { x: 700, y: 265 }, activePhases: ["pulseFall"], intensity: 0, lockProgress: 0, detected: false, discovered: false }
+        { id: 1, offsetX: -12, angle: -Math.PI / 2, source: { x: 347, y: 310 }, activePhases: ["expanding", "hotHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false, blocked: false, blocker: null },
+        { id: 2, offsetX: -4, angle: -Math.PI / 2, source: { x: 665, y: 320 }, activePhases: ["contracting", "coldHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false, blocked: false, blocker: null },
+        { id: 3, offsetX: 4, angle: -Math.PI / 2, source: { x: 260, y: 265 }, activePhases: ["pulseRise"], intensity: 0, lockProgress: 0, detected: false, discovered: false, blocked: false, blocker: null },
+        { id: 4, offsetX: 12, angle: -Math.PI / 2, source: { x: 700, y: 265 }, activePhases: ["pulseFall"], intensity: 0, lockProgress: 0, detected: false, discovered: false, blocked: false, blocker: null }
     ];
     const sensorCards = sensors.map((sensor) => ({
         card: document.getElementById(`sensor-card-${sensor.id}`),
@@ -355,11 +355,40 @@
     function updateCuckooWeights() {
         for (let i = 0; i < cuckooWeights.length; i += 1) {
             const weight = cuckooWeights[i];
-            weight.x = weight.anchorX + Math.sin(scene.elapsed * 0.62 + weight.phase) * 17;
+            weight.x = weight.anchorX + Math.sin(scene.elapsed * weight.horizontalSpeed + weight.horizontalPhase) * weight.swingWidth;
             weight.y = 265 + Math.sin(scene.elapsed * weight.speed + weight.phase) * 46;
             sensors[i + 2].source.x = weight.x;
             sensors[i + 2].source.y = weight.y;
         }
+    }
+
+    function getWeightBlocker(originX, originY, targetX, targetY, sensorIndex) {
+        const segmentX = targetX - originX;
+        const segmentY = targetY - originY;
+        const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+
+        for (let i = 0; i < cuckooWeights.length; i += 1) {
+            if (sensorIndex === i + 2) {
+                continue;
+            }
+
+            const weight = cuckooWeights[i];
+            const projection = (
+                (weight.x - originX) * segmentX +
+                (weight.y - originY) * segmentY
+            ) / segmentLengthSquared;
+            if (projection < 0.06 || projection > 1) {
+                continue;
+            }
+
+            const closestX = originX + projection * segmentX;
+            const closestY = originY + projection * segmentY;
+            if (Math.hypot(weight.x - closestX, weight.y - closestY) <= 23) {
+                return { weight, x: closestX, y: closestY };
+            }
+        }
+
+        return null;
     }
 
     function updateLevelDisplay() {
@@ -379,7 +408,7 @@
                 : "All four sources are found! You tracked the cuckoo weights through every heat phase."
             : level.number === 1
                 ? "Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat."
-                : "Node 1 detects during expansion; Node 2 during contraction. Nodes 3–4 track moving weights during rising/falling heat pulses. Hold aim to lock.";
+                : "Node 1 detects during expansion; Node 2 during contraction. Nodes 3–4 track weights during heat pulses. Move A / D to reposition if a weight blocks your beam, then re-aim.";
         levelProgressText.textContent = `${foundCount} / ${activeCount} SOURCES FOUND`;
         levelProgressFill.style.width = `${(foundCount / activeCount) * 100}%`;
         levelProgress.setAttribute("aria-valuemax", String(activeCount));
@@ -606,6 +635,15 @@
                 context.beginPath();
                 context.arc(weight.x, weight.y, 48, 0, Math.PI * 2);
                 context.fill();
+            }
+
+            const blocking = sensors.some((candidate) => candidate.blocker && candidate.blocker.weight === weight);
+            if (blocking) {
+                context.strokeStyle = "rgb(255 116 73 / 90%)";
+                context.lineWidth = 2;
+                context.beginPath();
+                context.arc(weight.x, weight.y, 25, 0, Math.PI * 2);
+                context.stroke();
             }
 
             const body = context.createLinearGradient(weight.x - 19, 0, weight.x + 19, 0);
@@ -927,7 +965,9 @@
             const endX = originX + Math.cos(sensor.angle) * beamLength;
             const endY = originY + Math.sin(sensor.angle) * beamLength;
             const beam = context.createLinearGradient(originX, originY, endX, endY);
-            const beamColor = selected ? "244, 211, 145" : "120, 180, 165";
+            const beamColor = sensor.blocked
+                ? "255, 116, 73"
+                : selected ? "244, 211, 145" : "120, 180, 165";
             beam.addColorStop(0, `rgba(${beamColor}, ${selected ? 0.62 : 0.35})`);
             beam.addColorStop(1, `rgba(${beamColor}, 0)`);
 
@@ -942,6 +982,19 @@
             context.stroke();
             context.setLineDash([]);
             context.restore();
+
+            if (sensor.blocked && sensor.blocker) {
+                context.save();
+                context.strokeStyle = "#ff7449";
+                context.lineWidth = 3;
+                context.beginPath();
+                context.moveTo(sensor.blocker.x - 7, sensor.blocker.y - 7);
+                context.lineTo(sensor.blocker.x + 7, sensor.blocker.y + 7);
+                context.moveTo(sensor.blocker.x + 7, sensor.blocker.y - 7);
+                context.lineTo(sensor.blocker.x - 7, sensor.blocker.y + 7);
+                context.stroke();
+                context.restore();
+            }
 
             if (sensor.discovered || sensor.intensity > 0.62) {
                 const reveal = sensor.discovered ? 0.8 : sensor.intensity * 0.35;
@@ -1170,11 +1223,30 @@
                 1 - Math.abs(angleDifference) / (level.number === 1 ? 0.42 : 0.62)
             );
             const phaseActive = level.number === 1 || sensor.activePhases.includes(ambient.phase);
-            sensor.intensity = alignment * (phaseActive ? 1 : 0.28);
+            const wasBlocked = sensor.blocked;
+            const beamLength = Math.hypot(
+                sensor.source.x - originX,
+                sensor.source.y - originY
+            );
+            sensor.blocker = level.number === 2 && !sensor.discovered && alignment >= 0.35
+                ? getWeightBlocker(
+                    originX,
+                    originY,
+                    originX + Math.cos(sensor.angle) * beamLength,
+                    originY + Math.sin(sensor.angle) * beamLength,
+                    i
+                )
+                : null;
+            sensor.blocked = Boolean(sensor.blocker);
+            sensor.intensity = sensor.blocked
+                ? 0
+                : alignment * (phaseActive ? 1 : 0.28);
             if (level.number === 1) {
                 sensor.detected = sensor.intensity >= 0.9;
             } else {
-                if (phaseActive && sensor.intensity >= 0.8) {
+                if (sensor.blocked) {
+                    sensor.lockProgress = 0;
+                } else if (phaseActive && sensor.intensity >= 0.8) {
                     sensor.lockProgress = Math.min(0.65, sensor.lockProgress + delta);
                 } else {
                     sensor.lockProgress = Math.max(0, sensor.lockProgress - delta * 0.45);
@@ -1184,39 +1256,53 @@
 
             const ui = sensorCards[i];
             const isSelected = i === activeSensorIndex;
-            const reading = sensor.discovered
-                ? "HEAT SOURCE FOUND"
-                : level.number === 2 && !phaseActive
-                    ? "WAIT FOR PHASE"
-                    : level.number === 2 && sensor.lockProgress > 0
-                        ? `LOCKING ${Math.round((sensor.lockProgress / 0.65) * 100)}%`
-                : sensor.intensity >= 0.62
-                    ? "STRONG HEAT"
-                    : sensor.intensity >= 0.34
-                        ? "WARM SIGNAL"
-                        : sensor.intensity >= 0.1
-                            ? "FAINT SIGNAL"
-                            : "SEARCHING";
+            let reading = "SEARCHING";
+            if (sensor.discovered) {
+                reading = "HEAT SOURCE FOUND";
+            } else if (sensor.blocked) {
+                reading = "WEIGHT BLOCKING · MOVE";
+            } else if (level.number === 2 && !phaseActive) {
+                reading = "WAIT FOR PHASE";
+            } else if (level.number === 2 && sensor.lockProgress > 0) {
+                reading = `LOCKING ${Math.round((sensor.lockProgress / 0.65) * 100)}%`;
+            } else if (sensor.intensity >= 0.62) {
+                reading = "STRONG HEAT";
+            } else if (sensor.intensity >= 0.34) {
+                reading = "WARM SIGNAL";
+            } else if (sensor.intensity >= 0.1) {
+                reading = "FAINT SIGNAL";
+            }
             ui.card.classList.toggle("is-selected", isSelected);
             ui.card.classList.toggle("is-detected", sensor.discovered);
             ui.card.classList.toggle(
                 "is-locking",
                 level.number === 2 && !sensor.discovered && sensor.lockProgress > 0
             );
+            ui.card.classList.toggle("is-blocked", sensor.blocked);
             ui.selection.textContent = isSelected ? "SELECTED" : "STANDBY";
             ui.direction.textContent = getSensorDirection(sensor.angle);
             ui.reading.textContent = reading;
-            const meterValue = level.number === 2 && !sensor.discovered
-                ? Math.max(sensor.intensity, sensor.lockProgress / 0.65)
-                : sensor.intensity;
+            const meterValue = sensor.blocked
+                ? 0
+                : level.number === 2 && !sensor.discovered
+                    ? Math.max(sensor.intensity, sensor.lockProgress / 0.65)
+                    : sensor.intensity;
             ui.meter.setAttribute("aria-valuenow", String(Math.round(meterValue * 100)));
             ui.meter.setAttribute(
                 "aria-valuetext",
-                level.number === 2 && !phaseActive
-                    ? `Waiting for ${ambient.phase} temperature phase`
-                    : `${Math.round(meterValue * 100)} percent heat signal`
+                sensor.blocked
+                    ? `Blocked by cuckoo weight ${cuckooWeights.indexOf(sensor.blocker.weight) + 1}; move to clear the beam`
+                    : level.number === 2 && !phaseActive
+                        ? `Waiting for ${ambient.phase} temperature phase`
+                        : `${Math.round(meterValue * 100)} percent heat signal`
             );
             ui.meterFill.style.width = `${Math.round(meterValue * 100)}%`;
+
+            if (isSelected && sensor.blocked !== wasBlocked) {
+                status.textContent = sensor.blocked
+                    ? `Cuckoo weight blocks Node ${sensor.id}. Move A / D to clear its beam.`
+                    : `Node ${sensor.id} beam is clear. Re-aim to reacquire the heat source.`;
+            }
 
             if (sensor.detected && !sensor.discovered) {
                 sensor.discovered = true;
@@ -1338,6 +1424,8 @@
             sensor.lockProgress = 0;
             sensor.detected = false;
             sensor.discovered = false;
+            sensor.blocked = false;
+            sensor.blocker = null;
         }
         for (const chime of chimes) {
             chime.ringingUntil = 0;
@@ -1347,7 +1435,7 @@
         updateAmbient();
         updateCuckooWeights();
         updateLevelDisplay();
-        status.textContent = "Level 2: track the moving weights and watch the temperature cycle.";
+        status.textContent = "Level 2: track the weights, watch the temperature cycle, and reposition when a beam is blocked.";
         drawScene();
     }
 
@@ -1380,9 +1468,11 @@
             event.preventDefault();
             if (!event.repeat) {
                 activeSensorIndex = Number(key) - 1;
-                status.textContent = level.number === 2
-                    ? `Node ${key} selected. Follow its temperature phase and build a steady lock.`
-                    : `Node ${key} selected. Aim with J / L or Up / Down.`;
+                status.textContent = sensors[activeSensorIndex].blocked
+                    ? `Cuckoo weight blocks Node ${key}. Move A / D to clear its beam.`
+                    : level.number === 2
+                        ? `Node ${key} selected. Follow its temperature phase and build a steady lock.`
+                        : `Node ${key} selected. Aim with J / L or Up / Down.`;
                 updateSensorReadings(0);
                 drawScene();
             }

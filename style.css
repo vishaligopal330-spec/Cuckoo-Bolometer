@@ -327,6 +327,20 @@ h1 {
     box-shadow: inset 3px 0 #82b9aa, 0 0 14px rgb(103 180 158 / 13%);
 }
 
+.sensor-card.is-blocked {
+    border-color: #c56e51;
+    box-shadow: inset 3px 0 #e47a56, 0 0 14px rgb(203 91 61 / 18%);
+}
+
+.sensor-card.is-blocked .sensor-reading {
+    color: #ff9a73;
+    font-weight: 700;
+}
+
+.sensor-card.is-blocked .sensor-meter span {
+    background: #e47a56;
+}
+
 .sensor-card-heading {
     display: flex;
     grid-column: 1 / -1;
