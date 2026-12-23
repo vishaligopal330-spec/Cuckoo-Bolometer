@@ -271,10 +271,23 @@ h1 {
 }
 
 .sensor-readouts {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin: 0;
+}
+
+.sensor-card[hidden],
+#next-level-button[hidden] {
+    display: none;
+}
+
+.game-panel.is-level-two .sensor-card {
+    padding: 7px 9px;
+}
+
+.game-panel.is-level-two .sensor-reading {
+    font-size: 0.68rem;
 }
 
 .game-sidebar {
@@ -307,6 +320,11 @@ h1 {
 .sensor-card.is-detected {
     border-color: #d9ae68;
     box-shadow: inset 3px 0 #e8c879, 0 0 18px rgb(224 182 103 / 14%);
+}
+
+.sensor-card.is-locking {
+    border-color: #7eaaa1;
+    box-shadow: inset 3px 0 #82b9aa, 0 0 14px rgb(103 180 158 / 13%);
 }
 
 .sensor-card-heading {
@@ -390,6 +408,21 @@ h1 {
 .ambient-panel.is-contracting {
     border-color: #587a83;
     box-shadow: inset 3px 0 #80aeb8;
+}
+
+.ambient-panel[data-level="2"][data-phase="hotHold"] {
+    border-color: #c97e45;
+    box-shadow: inset 3px 0 #eead54, 0 0 16px rgb(225 126 62 / 12%);
+}
+
+.ambient-panel[data-level="2"][data-phase="coldHold"] {
+    border-color: #587a83;
+    box-shadow: inset 3px 0 #80aeb8;
+}
+
+.ambient-panel[data-level="2"][data-phase^="pulse"] {
+    border-color: #ab7390;
+    box-shadow: inset 3px 0 #d39cc0, 0 0 16px rgb(173 111 157 / 16%);
 }
 
 .ambient-copy {
@@ -571,6 +604,16 @@ h1 {
     padding-top: 0;
 }
 
+#next-level-button {
+    border-color: #9fc2ba;
+    background: linear-gradient(180deg, #a5c7bc, #5f8c7c);
+    color: #111b18;
+}
+
+#next-level-button:hover {
+    background: linear-gradient(180deg, #c0ded1, #79a894);
+}
+
 .hint {
     margin: 0;
     color: #b7b6af;
@@ -718,14 +761,18 @@ footer {
     .game-controls {
         align-items: center;
         flex-direction: row;
+        flex-wrap: wrap;
         gap: 7px;
     }
 
     .hint {
+        flex: 1 1 100%;
         font-size: 0.55rem;
     }
 
+    #next-level-button,
     #start-button {
+        flex: 1 1 0;
         padding: 8px 11px;
         font-size: 0.78rem;
     }

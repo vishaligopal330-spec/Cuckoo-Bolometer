@@ -41,9 +41,15 @@
     const pendulumLength = 252;
     const pendulumAmplitude = 0.44;
     const pendulumFrequency = Math.sqrt(gravity / pendulumLength);
+    const cuckooWeights = [
+        { anchorX: 260, x: 260, y: 265, phase: 0, speed: 1.15 },
+        { anchorX: 700, x: 700, y: 265, phase: Math.PI * 0.78, speed: 0.96 }
+    ];
     const sensors = [
-        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 310 }, intensity: 0, detected: false, discovered: false },
-        { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false, discovered: false }
+        { id: 1, offsetX: -12, angle: -Math.PI / 2, source: { x: 347, y: 310 }, activePhases: ["expanding", "hotHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
+        { id: 2, offsetX: -4, angle: -Math.PI / 2, source: { x: 665, y: 320 }, activePhases: ["contracting", "coldHold"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
+        { id: 3, offsetX: 4, angle: -Math.PI / 2, source: { x: 260, y: 265 }, activePhases: ["pulseRise"], intensity: 0, lockProgress: 0, detected: false, discovered: false },
+        { id: 4, offsetX: 12, angle: -Math.PI / 2, source: { x: 700, y: 265 }, activePhases: ["pulseFall"], intensity: 0, lockProgress: 0, detected: false, discovered: false }
     ];
     const sensorCards = sensors.map((sensor) => ({
         card: document.getElementById(`sensor-card-${sensor.id}`),
@@ -65,15 +71,16 @@
         phase: "expanding",
         progress: 0.5
     };
-    const level = {
-        sourcesFound: [false, false]
-    };
+    const level = { number: 1, sourcesFound: [false, false] };
     const levelLabel = document.getElementById("level-label");
     const levelStepLabel = document.getElementById("level-step");
     const levelInstruction = document.getElementById("level-instruction");
     const levelProgress = document.getElementById("level-progress");
     const levelProgressText = document.getElementById("level-progress-text");
     const levelProgressFill = document.getElementById("level-progress-fill");
+    const gamePanel = document.querySelector(".game-panel");
+    const controlHint = document.getElementById("control-hint");
+    const nextLevelButton = document.getElementById("next-level-button");
     const pendulumMotionLabel = document.getElementById("pendulum-motion");
     const sensorAimKeys = new Set();
     let activeSensorIndex = 0;
@@ -102,6 +109,7 @@
 
     function drawScene() {
         updateAmbient();
+        updateCuckooWeights();
         updatePendulumIndicator();
         const { width, height } = scene;
         const gradient = context.createLinearGradient(0, 0, width, height);
@@ -114,6 +122,7 @@
         drawWoodwork();
         drawAtticWindow();
         drawWallClocks();
+        drawCuckooWeights();
         drawWorkshopDecor();
         drawChimes();
         drawPendulum();
@@ -276,18 +285,35 @@
     }
 
     function updateAmbient() {
-        const cycle = (scene.elapsed / 40) * Math.PI * 2;
-        ambient.temperature = 24 + Math.sin(cycle) * 12;
+        if (level.number === 1) {
+            const cycle = (scene.elapsed / 40) * Math.PI * 2;
+            ambient.temperature = 24 + Math.sin(cycle) * 12;
+            ambient.phase = Math.cos(cycle) >= 0 ? "expanding" : "contracting";
+        } else {
+            updateAdvancedAmbient();
+        }
         ambient.progress = (ambient.temperature - ambient.minimum) /
             (ambient.maximum - ambient.minimum);
-        ambient.phase = Math.cos(cycle) >= 0 ? "expanding" : "contracting";
-
-        const phaseText = ambient.phase === "expanding"
-            ? "EXPANDING · WARMING"
-            : "CONTRACTING · COOLING";
+        const phaseLabels = {
+            expanding: "EXPANDING · WARMING",
+            hotHold: "EXPANDED · HOT HOLD",
+            contracting: "CONTRACTING · COOLING",
+            coldHold: "CONTRACTED · COLD HOLD",
+            pulseRise: "HEAT PULSE · RISING",
+            pulseFall: "HEAT PULSE · FALLING"
+        };
+        const phaseText = phaseLabels[ambient.phase];
         const value = ambient.temperature.toFixed(1);
-        ambientPanel.classList.toggle("is-expanding", ambient.phase === "expanding");
-        ambientPanel.classList.toggle("is-contracting", ambient.phase === "contracting");
+        ambientPanel.dataset.level = String(level.number);
+        ambientPanel.dataset.phase = ambient.phase;
+        ambientPanel.classList.toggle(
+            "is-expanding",
+            ambient.phase === "expanding" || ambient.phase === "hotHold" || ambient.phase === "pulseRise"
+        );
+        ambientPanel.classList.toggle(
+            "is-contracting",
+            ambient.phase === "contracting" || ambient.phase === "coldHold" || ambient.phase === "pulseFall"
+        );
         ambientTemperatureLabel.textContent = `${value} °C`;
         ambientPhaseLabel.textContent = phaseText;
         ambientMeterFill.style.width = `${Math.round(ambient.progress * 100)}%`;
@@ -298,18 +324,78 @@
         );
     }
 
+    function updateAdvancedAmbient() {
+        const cycleTime = scene.elapsed % 30;
+        const ease = (progress) => (1 - Math.cos(progress * Math.PI)) / 2;
+
+        if (cycleTime < 6) {
+            ambient.temperature = 12 + 24 * ease(cycleTime / 6);
+            ambient.phase = "expanding";
+        } else if (cycleTime < 8) {
+            ambient.temperature = 36;
+            ambient.phase = "hotHold";
+        } else if (cycleTime < 14) {
+            ambient.temperature = 36 - 24 * ease((cycleTime - 8) / 6);
+            ambient.phase = "contracting";
+        } else if (cycleTime < 16) {
+            ambient.temperature = 12;
+            ambient.phase = "coldHold";
+        } else if (cycleTime < 20) {
+            ambient.temperature = 12 + 18 * ease((cycleTime - 16) / 4);
+            ambient.phase = "pulseRise";
+        } else if (cycleTime < 23) {
+            ambient.temperature = 30 - 18 * ease((cycleTime - 20) / 3);
+            ambient.phase = "pulseFall";
+        } else {
+            ambient.temperature = 12;
+            ambient.phase = "coldHold";
+        }
+    }
+
+    function updateCuckooWeights() {
+        for (let i = 0; i < cuckooWeights.length; i += 1) {
+            const weight = cuckooWeights[i];
+            weight.x = weight.anchorX + Math.sin(scene.elapsed * 0.62 + weight.phase) * 17;
+            weight.y = 265 + Math.sin(scene.elapsed * weight.speed + weight.phase) * 46;
+            sensors[i + 2].source.x = weight.x;
+            sensors[i + 2].source.y = weight.y;
+        }
+    }
+
     function updateLevelDisplay() {
         const foundCount = level.sourcesFound.filter(Boolean).length;
-        const complete = foundCount === sensors.length;
-        levelLabel.textContent = complete ? "LEVEL 1 · COMPLETE" : "LEVEL 1 · INTRODUCTION";
-        levelStepLabel.textContent = complete ? "LEVEL 1 · COMPLETE" : "LEVEL 1 · HEAT HUNT";
+        const activeCount = getActiveSensorCount();
+        const complete = foundCount === activeCount;
+        const levelName = `LEVEL ${level.number}`;
+        levelLabel.textContent = complete ? `${levelName} · COMPLETE` : `${levelName} · ${level.number === 1 ? "INTRODUCTION" : "ADVANCED"}`;
+        gamePanel.classList.toggle("is-level-two", level.number === 2);
+        nextLevelButton.hidden = level.number !== 1 || !complete;
+        levelStepLabel.textContent = complete
+            ? `${levelName} · COMPLETE`
+            : `${levelName} · ${level.number === 1 ? "HEAT HUNT" : "MOVING HEAT HUNT"}`;
         levelInstruction.textContent = complete
-            ? "Wonderful work! Both heat sources are found. Watch the pendulum swing."
-            : "Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat.";
-        levelProgressText.textContent = `${foundCount} / 2 SOURCES FOUND`;
-        levelProgressFill.style.width = `${foundCount * 50}%`;
+            ? level.number === 1
+                ? "Wonderful work! Both heat sources are found. Level 2 is now unlocked."
+                : "All four sources are found! You tracked the cuckoo weights through every heat phase."
+            : level.number === 1
+                ? "Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat."
+                : "Node 1 detects during expansion; Node 2 during contraction. Nodes 3–4 track moving weights during rising/falling heat pulses. Hold aim to lock.";
+        levelProgressText.textContent = `${foundCount} / ${activeCount} SOURCES FOUND`;
+        levelProgressFill.style.width = `${(foundCount / activeCount) * 100}%`;
+        levelProgress.setAttribute("aria-valuemax", String(activeCount));
         levelProgress.setAttribute("aria-valuenow", String(foundCount));
-        levelProgress.setAttribute("aria-valuetext", `${foundCount} of 2 heat sources found`);
+        levelProgress.setAttribute("aria-valuetext", `${foundCount} of ${activeCount} heat sources found`);
+        controlHint.textContent = level.number === 1
+            ? "MOVE A / D · SELECT NODE 1 / 2 · AIM J / L OR ↑ / ↓ · CHIME E"
+            : "MOVE A / D · SELECT NODE 1–4 · AIM J / L OR ↑ / ↓ · CHIME E";
+        for (let i = 0; i < sensors.length; i += 1) {
+            sensorCards[i].card.hidden = i >= activeCount;
+        }
+        updateSensorReadings(0);
+    }
+
+    function getActiveSensorCount() {
+        return level.number === 1 ? 2 : 4;
     }
 
     function getPendulumDirection() {
@@ -475,6 +561,90 @@
 
         drawClockPendulum(166, 297, 44, 0.28, 0);
         drawClockPendulum(801, 300, 42, 0.34, Math.PI * 0.58);
+    }
+
+    function drawCuckooWeights() {
+        if (level.number !== 2) {
+            return;
+        }
+
+        for (let i = 0; i < cuckooWeights.length; i += 1) {
+            const weight = cuckooWeights[i];
+            const sensor = sensors[i + 2];
+            const anchorY = 150;
+            const chainTop = anchorY;
+            const chainBottom = weight.y - 20;
+
+            context.save();
+            context.strokeStyle = "#392818";
+            context.lineWidth = 5;
+            context.beginPath();
+            context.moveTo(weight.anchorX, chainTop);
+            context.lineTo(weight.x, chainBottom);
+            context.stroke();
+
+            context.strokeStyle = "#c29a5b";
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.moveTo(weight.anchorX, chainTop);
+            context.lineTo(weight.x, chainBottom);
+            context.stroke();
+
+            const pulse = sensor.discovered ? 0.38 : sensor.intensity * 0.22;
+            if (pulse > 0) {
+                const glow = context.createRadialGradient(
+                    weight.x,
+                    weight.y,
+                    2,
+                    weight.x,
+                    weight.y,
+                    48
+                );
+                glow.addColorStop(0, `rgba(255, 190, 90, ${pulse})`);
+                glow.addColorStop(1, "rgba(255, 120, 45, 0)");
+                context.fillStyle = glow;
+                context.beginPath();
+                context.arc(weight.x, weight.y, 48, 0, Math.PI * 2);
+                context.fill();
+            }
+
+            const body = context.createLinearGradient(weight.x - 19, 0, weight.x + 19, 0);
+            body.addColorStop(0, "#654021");
+            body.addColorStop(0.45, "#d5a45a");
+            body.addColorStop(1, "#704725");
+            context.fillStyle = body;
+            context.beginPath();
+            context.moveTo(weight.x - 9, weight.y - 18);
+            context.lineTo(weight.x + 9, weight.y - 18);
+            context.lineTo(weight.x + 17, weight.y + 3);
+            context.lineTo(weight.x + 11, weight.y + 17);
+            context.lineTo(weight.x, weight.y + 23);
+            context.lineTo(weight.x - 11, weight.y + 17);
+            context.lineTo(weight.x - 17, weight.y + 3);
+            context.closePath();
+            context.fill();
+            context.strokeStyle = "#efcf8b";
+            context.lineWidth = 2;
+            context.stroke();
+
+            context.strokeStyle = "rgb(65 39 19 / 80%)";
+            context.lineWidth = 1.5;
+            for (let band = -8; band <= 8; band += 8) {
+                context.beginPath();
+                context.moveTo(weight.x - 11 + Math.abs(band) * 0.35, weight.y + band);
+                context.lineTo(weight.x + 11 - Math.abs(band) * 0.35, weight.y + band);
+                context.stroke();
+            }
+            context.fillStyle = "#f5d894";
+            context.beginPath();
+            context.arc(weight.x, weight.y + 2, 3, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = "#c4a170";
+            context.font = "8px Arial";
+            context.textAlign = "center";
+            context.fillText(`WEIGHT ${i + 1}`, weight.x, weight.y + 34);
+            context.restore();
+        }
     }
 
     function drawClockPendulum(pivotX, pivotY, length, amplitude, phase) {
@@ -748,7 +918,7 @@
     }
 
     function drawSensorBeams() {
-        for (let i = 0; i < sensors.length; i += 1) {
+        for (let i = 0; i < getActiveSensorCount(); i += 1) {
             const sensor = sensors[i];
             const selected = i === activeSensorIndex;
             const originX = player.x + sensor.offsetX;
@@ -869,11 +1039,11 @@
         context.moveTo(0, -39);
         context.lineTo(0, -20);
         context.stroke();
-        for (let i = 0; i < sensors.length; i += 1) {
+        for (let i = 0; i < getActiveSensorCount(); i += 1) {
             const selected = i === activeSensorIndex;
             context.fillStyle = selected ? "#f5d58b" : "#7ba99b";
             context.beginPath();
-            context.arc(i === 0 ? -8 : 8, -37, selected ? 4 : 3, 0, Math.PI * 2);
+            context.arc(sensors[i].offsetX, -37, selected ? 4 : 3, 0, Math.PI * 2);
             context.fill();
             context.strokeStyle = "#2b211b";
             context.lineWidth = 1;
@@ -976,11 +1146,14 @@
             -Math.PI + 0.28,
             Math.min(-0.28, sensor.angle + direction * 1.35 * delta)
         );
-        updateSensorReadings();
+        updateAmbient();
+        updateCuckooWeights();
+        updateSensorReadings(delta);
     }
 
-    function updateSensorReadings() {
-        for (let i = 0; i < sensors.length; i += 1) {
+    function updateSensorReadings(delta) {
+        const activeCount = getActiveSensorCount();
+        for (let i = 0; i < activeCount; i += 1) {
             const sensor = sensors[i];
             const originX = player.x + sensor.offsetX;
             const originY = player.floorY - 38;
@@ -992,13 +1165,31 @@
                 Math.sin(sensor.angle - targetAngle),
                 Math.cos(sensor.angle - targetAngle)
             );
-            sensor.intensity = Math.max(0, 1 - Math.abs(angleDifference) / 0.42);
-            sensor.detected = sensor.intensity >= 0.9;
+            const alignment = Math.max(
+                0,
+                1 - Math.abs(angleDifference) / (level.number === 1 ? 0.42 : 0.62)
+            );
+            const phaseActive = level.number === 1 || sensor.activePhases.includes(ambient.phase);
+            sensor.intensity = alignment * (phaseActive ? 1 : 0.28);
+            if (level.number === 1) {
+                sensor.detected = sensor.intensity >= 0.9;
+            } else {
+                if (phaseActive && sensor.intensity >= 0.8) {
+                    sensor.lockProgress = Math.min(0.65, sensor.lockProgress + delta);
+                } else {
+                    sensor.lockProgress = Math.max(0, sensor.lockProgress - delta * 0.45);
+                }
+                sensor.detected = sensor.lockProgress >= 0.65;
+            }
 
             const ui = sensorCards[i];
             const isSelected = i === activeSensorIndex;
             const reading = sensor.discovered
                 ? "HEAT SOURCE FOUND"
+                : level.number === 2 && !phaseActive
+                    ? "WAIT FOR PHASE"
+                    : level.number === 2 && sensor.lockProgress > 0
+                        ? `LOCKING ${Math.round((sensor.lockProgress / 0.65) * 100)}%`
                 : sensor.intensity >= 0.62
                     ? "STRONG HEAT"
                     : sensor.intensity >= 0.34
@@ -1008,20 +1199,33 @@
                             : "SEARCHING";
             ui.card.classList.toggle("is-selected", isSelected);
             ui.card.classList.toggle("is-detected", sensor.discovered);
+            ui.card.classList.toggle(
+                "is-locking",
+                level.number === 2 && !sensor.discovered && sensor.lockProgress > 0
+            );
             ui.selection.textContent = isSelected ? "SELECTED" : "STANDBY";
             ui.direction.textContent = getSensorDirection(sensor.angle);
             ui.reading.textContent = reading;
-            ui.meter.setAttribute("aria-valuenow", String(Math.round(sensor.intensity * 100)));
-            ui.meter.setAttribute("aria-valuetext", `${Math.round(sensor.intensity * 100)} percent`);
-            ui.meterFill.style.width = `${Math.round(sensor.intensity * 100)}%`;
+            const meterValue = level.number === 2 && !sensor.discovered
+                ? Math.max(sensor.intensity, sensor.lockProgress / 0.65)
+                : sensor.intensity;
+            ui.meter.setAttribute("aria-valuenow", String(Math.round(meterValue * 100)));
+            ui.meter.setAttribute(
+                "aria-valuetext",
+                level.number === 2 && !phaseActive
+                    ? `Waiting for ${ambient.phase} temperature phase`
+                    : `${Math.round(meterValue * 100)} percent heat signal`
+            );
+            ui.meterFill.style.width = `${Math.round(meterValue * 100)}%`;
 
             if (sensor.detected && !sensor.discovered) {
                 sensor.discovered = true;
                 level.sourcesFound[i] = true;
                 updateLevelDisplay();
-                status.textContent = level.sourcesFound.every(Boolean)
-                    ? "Both hidden heat sources found!"
-                    : `Heat found in Chamber ${i === 0 ? "A" : "B"}! Try the other node.`;
+                const sourceNames = ["Chamber A", "Chamber B", "Cuckoo weight 1", "Cuckoo weight 2"];
+                status.textContent = level.sourcesFound.length === activeCount && level.sourcesFound.every(Boolean)
+                    ? `All ${activeCount} heat sources found!`
+                    : `${sourceNames[i]} detected! ${activeCount - level.sourcesFound.filter(Boolean).length} left to find.`;
             }
         }
     }
@@ -1113,6 +1317,40 @@
         });
     }
 
+    function startLevelTwo() {
+        if (level.number !== 1 || !level.sourcesFound.every(Boolean)) {
+            return;
+        }
+
+        level.number = 2;
+        level.sourcesFound = [false, false, false, false];
+        scene.elapsed = 0;
+        scene.lastFrame = 0;
+        player.x = 480;
+        player.velocityX = 0;
+        player.keys.clear();
+        sensorAimKeys.clear();
+        activeSensorIndex = 0;
+
+        for (const sensor of sensors) {
+            sensor.angle = -Math.PI / 2;
+            sensor.intensity = 0;
+            sensor.lockProgress = 0;
+            sensor.detected = false;
+            sensor.discovered = false;
+        }
+        for (const chime of chimes) {
+            chime.ringingUntil = 0;
+            chime.nextAvailableAt = 0;
+        }
+
+        updateAmbient();
+        updateCuckooWeights();
+        updateLevelDisplay();
+        status.textContent = "Level 2: track the moving weights and watch the temperature cycle.";
+        drawScene();
+    }
+
     function animate(timestamp) {
         if (!scene.started) {
             return;
@@ -1122,6 +1360,8 @@
             delta = Math.min((timestamp - scene.lastFrame) / 1000, 0.05);
         }
         scene.elapsed += delta;
+        updateAmbient();
+        updateCuckooWeights();
         updatePlayer(delta);
         updateSensors(delta);
         scene.lastFrame = timestamp;
@@ -1136,12 +1376,14 @@
         if (!scene.started) {
             return;
         }
-        if (key === "1" || key === "2") {
+        if (/^[1-4]$/.test(key) && Number(key) <= getActiveSensorCount()) {
             event.preventDefault();
             if (!event.repeat) {
                 activeSensorIndex = Number(key) - 1;
-                status.textContent = `Node ${key} selected. Aim with J / L or Up / Down.`;
-                updateSensorReadings();
+                status.textContent = level.number === 2
+                    ? `Node ${key} selected. Follow its temperature phase and build a steady lock.`
+                    : `Node ${key} selected. Aim with J / L or Up / Down.`;
+                updateSensorReadings(0);
                 drawScene();
             }
             return;
@@ -1209,8 +1451,10 @@
         instructionsDialog.close();
     });
 
+    nextLevelButton.addEventListener("click", startLevelTwo);
+
     window.addEventListener("resize", resizeCanvas);
     updateLevelDisplay();
-    updateSensorReadings();
+    updateSensorReadings(0);
     resizeCanvas();
 })();

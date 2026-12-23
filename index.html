@@ -28,9 +28,9 @@
     <dialog class="instructions-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
         <p class="title-kicker">A NOTE FROM THE CLOCKMAKER</p>
         <h2 id="instructions-title">Instructions</h2>
-        <p>This introductory level is all about finding warmth. Select Node 1 or 2. Node 1 searches the left chamber; Node 2 searches the right. Hold J / Up to aim left, or L / Down to aim right.</p>
-        <p>Follow each sensor's heat meter. When it reaches the source, that chamber will glow. The pendulum swings on its own, so watch it as you explore.</p>
-        <p>Move with A / D or the Left / Right arrows. Ring a nearby chime with E, or pause whenever you like.</p>
+        <p>Level 1 introduces heat detection. Level 2 adds four bolometer nodes, moving cuckoo weights, and a more complex temperature cycle.</p>
+        <p>Select a node with its number, then hold J / Up to aim left or L / Down to aim right. Follow the heat meter; in Level 2, sensors need the right temperature phase and time to lock onto moving targets.</p>
+        <p>The pendulum swings automatically. Move with A / D or the Left / Right arrows, ring a nearby chime with E, or pause whenever you like.</p>
         <button id="close-instructions" type="button">Back to title</button>
     </dialog>
 
@@ -51,7 +51,7 @@
             </div>
 
             <aside class="game-sidebar" aria-label="Level instruments and objective">
-            <div class="sensor-readouts" aria-label="Two-node bolometer readings">
+            <div class="sensor-readouts" aria-label="Bolometer node readings">
                 <section class="sensor-card is-selected" id="sensor-card-1" aria-labelledby="sensor-title-1">
                     <div class="sensor-card-heading">
                         <span id="sensor-title-1">NODE 1</span>
@@ -74,6 +74,28 @@
                         <span id="sensor-meter-fill-2"></span>
                     </div>
                 </section>
+                <section class="sensor-card" id="sensor-card-3" aria-labelledby="sensor-title-3" hidden>
+                    <div class="sensor-card-heading">
+                        <span id="sensor-title-3">NODE 3</span>
+                        <span class="sensor-selection" id="sensor-selection-3">STANDBY</span>
+                    </div>
+                    <p class="sensor-direction" id="sensor-direction-3">UP</p>
+                    <p class="sensor-reading" id="sensor-reading-3">Searching for heat</p>
+                    <div class="sensor-meter" id="sensor-meter-3" role="meter" aria-label="Node 3 heat signal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <span id="sensor-meter-fill-3"></span>
+                    </div>
+                </section>
+                <section class="sensor-card" id="sensor-card-4" aria-labelledby="sensor-title-4" hidden>
+                    <div class="sensor-card-heading">
+                        <span id="sensor-title-4">NODE 4</span>
+                        <span class="sensor-selection" id="sensor-selection-4">STANDBY</span>
+                    </div>
+                    <p class="sensor-direction" id="sensor-direction-4">UP</p>
+                    <p class="sensor-reading" id="sensor-reading-4">Searching for heat</p>
+                    <div class="sensor-meter" id="sensor-meter-4" role="meter" aria-label="Node 4 heat signal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <span id="sensor-meter-fill-4"></span>
+                    </div>
+                </section>
             </div>
 
             <section class="ambient-panel is-expanding" id="ambient-panel" aria-label="Attic ambient temperature">
@@ -93,7 +115,7 @@
                 </div>
             </section>
 
-            <section class="level-objective" aria-label="Level 1 objective">
+            <section class="level-objective" aria-label="Level objective">
                 <div class="level-copy">
                     <p class="level-kicker" id="level-step">LEVEL 1 · HEAT HUNT</p>
                     <p class="level-instruction" id="level-instruction" aria-live="polite">Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat.</p>
@@ -102,7 +124,7 @@
                     <span class="pendulum-state" id="pendulum-motion">SWINGING RIGHT</span>
                     <span id="level-progress-text">0 / 2 SOURCES FOUND</span>
                 </div>
-                <div class="level-progress" id="level-progress" role="progressbar" aria-label="Level 1 heat sources found" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+                <div class="level-progress" id="level-progress" role="progressbar" aria-label="Level heat sources found" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
                     <span id="level-progress-fill"></span>
                 </div>
             </section>
@@ -115,7 +137,8 @@
             </div>
 
             <div class="game-controls">
-                <p class="hint">MOVE A / D · SELECT NODE 1 / 2 · AIM J / L OR ↑ / ↓ · CHIME E</p>
+                <p class="hint" id="control-hint">MOVE A / D · SELECT NODE 1 / 2 · AIM J / L OR ↑ / ↓ · CHIME E</p>
+                <button id="next-level-button" type="button" hidden>Start Level 2</button>
                 <button id="start-button" type="button">Start game</button>
             </div>
         </section>
