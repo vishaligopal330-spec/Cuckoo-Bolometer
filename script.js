@@ -28,6 +28,15 @@
         animationId: 0
     };
 
+    const player = {
+        x: 480,
+        floorY: 440,
+        facing: 1,
+        velocityX: 0,
+        walkPhase: 0,
+        keys: new Set()
+    };
+
     function resizeCanvas() {
         const bounds = canvas.getBoundingClientRect();
         const pixelRatio = window.devicePixelRatio || 1;
@@ -58,6 +67,7 @@
         drawWallClocks();
         drawWorkshopDecor();
         drawPendulum();
+        drawPlayer();
         drawDust();
         drawInstrumentReadout();
     }
@@ -440,6 +450,163 @@
         context.restore();
     }
 
+    function drawPlayer() {
+        const moving = Math.abs(player.velocityX) > 8;
+        const step = moving ? Math.sin(player.walkPhase) * 4 : 0;
+        const idleBob = moving ? 0 : Math.sin(scene.elapsed * 2.4) * 1.2;
+        const groundY = player.floorY + idleBob;
+
+        context.save();
+        context.fillStyle = "rgb(0 0 0 / 45%)";
+        context.beginPath();
+        context.ellipse(player.x, player.floorY + 1, 21, 5, 0, 0, Math.PI * 2);
+        context.fill();
+        context.translate(player.x, groundY);
+        context.scale(player.facing, 1);
+
+        const lanternGlow = context.createRadialGradient(25, -24, 2, 25, -24, 43);
+        lanternGlow.addColorStop(0, "rgb(255 191 91 / 35%)");
+        lanternGlow.addColorStop(1, "rgb(255 191 91 / 0%)");
+        context.fillStyle = lanternGlow;
+        context.beginPath();
+        context.arc(25, -24, 43, 0, Math.PI * 2);
+        context.fill();
+
+        context.lineCap = "round";
+        context.strokeStyle = "#28201e";
+        context.lineWidth = 7;
+        context.beginPath();
+        context.moveTo(-5, -17);
+        context.lineTo(-6 + step, -3);
+        context.moveTo(5, -17);
+        context.lineTo(6 - step, -3);
+        context.stroke();
+        context.strokeStyle = "#765238";
+        context.lineWidth = 5;
+        context.beginPath();
+        context.moveTo(-6 + step, -3);
+        context.lineTo(-12 + step, -1);
+        context.moveTo(6 - step, -3);
+        context.lineTo(12 - step, -1);
+        context.stroke();
+
+        context.fillStyle = "#513a2b";
+        context.beginPath();
+        context.rect(-17, -38, 11, 20);
+        context.fill();
+        context.strokeStyle = "#b58b51";
+        context.lineWidth = 1.5;
+        context.stroke();
+
+        const coat = context.createLinearGradient(-14, -38, 15, -12);
+        coat.addColorStop(0, "#69473c");
+        coat.addColorStop(0.55, "#3b2b31");
+        coat.addColorStop(1, "#211d25");
+        context.fillStyle = coat;
+        context.beginPath();
+        context.moveTo(-9, -42);
+        context.lineTo(9, -42);
+        context.lineTo(15, -14);
+        context.lineTo(9, -12);
+        context.lineTo(0, -17);
+        context.lineTo(-9, -12);
+        context.lineTo(-15, -14);
+        context.closePath();
+        context.fill();
+        context.strokeStyle = "#b58b51";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo(0, -39);
+        context.lineTo(0, -20);
+        context.stroke();
+        context.fillStyle = "#d5b16b";
+        context.beginPath();
+        context.arc(0, -32, 2, 0, Math.PI * 2);
+        context.arc(0, -25, 2, 0, Math.PI * 2);
+        context.fill();
+
+        context.strokeStyle = "#3b2a2a";
+        context.lineWidth = 5;
+        context.beginPath();
+        context.moveTo(-10, -37);
+        context.lineTo(-16, -24);
+        context.moveTo(10, -37);
+        context.lineTo(17, -28);
+        context.stroke();
+        context.strokeStyle = "#b18a58";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(17, -28);
+        context.lineTo(24, -23);
+        context.stroke();
+
+        context.fillStyle = "#42302a";
+        context.beginPath();
+        context.arc(0, -49, 11, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#d5ae82";
+        context.beginPath();
+        context.ellipse(2, -48, 6, 8, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#38262a";
+        context.beginPath();
+        context.moveTo(-11, -49);
+        context.quadraticCurveTo(-10, -66, 2, -63);
+        context.quadraticCurveTo(14, -60, 11, -47);
+        context.lineTo(7, -53);
+        context.lineTo(-4, -56);
+        context.closePath();
+        context.fill();
+        context.strokeStyle = "#c69a5e";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(-6, -58);
+        context.quadraticCurveTo(2, -63, 9, -57);
+        context.stroke();
+        context.fillStyle = "#33211a";
+        context.beginPath();
+        context.arc(4, -49, 1, 0, Math.PI * 2);
+        context.fill();
+
+        context.fillStyle = "#6b4828";
+        context.fillRect(20, -27, 9, 12);
+        context.strokeStyle = "#d4ab67";
+        context.lineWidth = 1.5;
+        context.strokeRect(20, -27, 9, 12);
+        context.strokeStyle = "#d4ab67";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.arc(24.5, -27, 3.8, Math.PI, 0);
+        context.stroke();
+        context.fillStyle = "#ffda88";
+        context.beginPath();
+        context.arc(24.5, -21, 2, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+    }
+
+    function updatePlayer(delta) {
+        const movingLeft = player.keys.has("arrowleft") || player.keys.has("a");
+        const movingRight = player.keys.has("arrowright") || player.keys.has("d");
+        const direction = Number(movingRight) - Number(movingLeft);
+        if (direction !== 0) {
+            player.facing = direction;
+        }
+
+        const targetVelocity = direction * 225;
+        player.velocityX += (targetVelocity - player.velocityX) * Math.min(1, delta * 10);
+        if (Math.abs(player.velocityX) < 1 && direction === 0) {
+            player.velocityX = 0;
+        }
+
+        player.x += player.velocityX * delta;
+        if (player.x < 34 || player.x > scene.width - 34) {
+            player.x = Math.max(34, Math.min(scene.width - 34, player.x));
+            player.velocityX = 0;
+        }
+        player.walkPhase += Math.abs(player.velocityX) * delta * 0.05;
+    }
+
     function drawInstrumentReadout() {
         context.save();
         context.fillStyle = "rgb(25 17 12 / 88%)";
@@ -461,13 +628,34 @@
         if (!scene.started) {
             return;
         }
+        let delta = 0;
         if (scene.lastFrame) {
-            scene.elapsed += Math.min((timestamp - scene.lastFrame) / 1000, 0.05);
+            delta = Math.min((timestamp - scene.lastFrame) / 1000, 0.05);
         }
+        scene.elapsed += delta;
+        updatePlayer(delta);
         scene.lastFrame = timestamp;
         drawScene();
         scene.animationId = window.requestAnimationFrame(animate);
     }
+
+    const movementKeys = new Set(["arrowleft", "arrowright", "a", "d"]);
+    window.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+        if (!scene.started || !movementKeys.has(key)) {
+            return;
+        }
+        event.preventDefault();
+        player.keys.add(key);
+    });
+
+    window.addEventListener("keyup", (event) => {
+        player.keys.delete(event.key.toLowerCase());
+    });
+
+    window.addEventListener("blur", () => {
+        player.keys.clear();
+    });
 
     startButton.addEventListener("click", () => {
         scene.started = !scene.started;
@@ -479,6 +667,8 @@
         } else {
             status.textContent = "Game paused";
             startButton.textContent = "Resume game";
+            player.keys.clear();
+            player.velocityX = 0;
             window.cancelAnimationFrame(scene.animationId);
             drawScene();
         }
