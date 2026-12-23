@@ -116,7 +116,10 @@
 
     function resizeCanvas() {
         const bounds = canvas.getBoundingClientRect();
-        const pixelRatio = window.devicePixelRatio || 1;
+        if (bounds.width <= 0 || bounds.height <= 0) {
+            return;
+        }
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(bounds.width * pixelRatio);
         canvas.height = Math.round(bounds.height * pixelRatio);
         context.setTransform(
@@ -131,8 +134,6 @@
     }
 
     function drawScene() {
-        updateAmbient();
-        updateCuckooWeights();
         updatePendulumIndicator();
         const { width, height } = scene;
         const gradient = context.createLinearGradient(0, 0, width, height);
@@ -327,24 +328,36 @@
         };
         const phaseText = phaseLabels[ambient.phase];
         const value = ambient.temperature.toFixed(1);
-        ambientPanel.dataset.level = String(level.number);
-        ambientPanel.dataset.phase = ambient.phase;
-        ambientPanel.classList.toggle(
-            "is-expanding",
-            ambient.phase === "expanding" || ambient.phase === "hotHold" || ambient.phase === "pulseRise"
-        );
-        ambientPanel.classList.toggle(
-            "is-contracting",
-            ambient.phase === "contracting" || ambient.phase === "coldHold" || ambient.phase === "pulseFall"
-        );
-        ambientTemperatureLabel.textContent = `${value} °C`;
-        ambientPhaseLabel.textContent = phaseText;
-        ambientMeterFill.style.width = `${Math.round(ambient.progress * 100)}%`;
-        ambientMeter.setAttribute("aria-valuenow", String(Math.round(ambient.temperature)));
-        ambientMeter.setAttribute(
-            "aria-valuetext",
-            `${value} degrees Celsius, ${ambient.phase}`
-        );
+        const levelText = String(level.number);
+        const expanding = ambient.phase === "expanding" || ambient.phase === "hotHold" || ambient.phase === "pulseRise";
+        const contracting = ambient.phase === "contracting" || ambient.phase === "coldHold" || ambient.phase === "pulseFall";
+        if (ambientPanel.dataset.level !== levelText) {
+            ambientPanel.dataset.level = levelText;
+        }
+        if (ambientPanel.dataset.phase !== ambient.phase) {
+            ambientPanel.dataset.phase = ambient.phase;
+            ambientPanel.classList.toggle("is-expanding", expanding);
+            ambientPanel.classList.toggle("is-contracting", contracting);
+        }
+        const temperatureText = `${value} °C`;
+        if (ambientTemperatureLabel.textContent !== temperatureText) {
+            ambientTemperatureLabel.textContent = temperatureText;
+        }
+        if (ambientPhaseLabel.textContent !== phaseText) {
+            ambientPhaseLabel.textContent = phaseText;
+        }
+        const meterWidth = `${Math.round(ambient.progress * 100)}%`;
+        if (ambientMeterFill.style.width !== meterWidth) {
+            ambientMeterFill.style.width = meterWidth;
+        }
+        const roundedTemperature = String(Math.round(ambient.temperature));
+        if (ambientMeter.getAttribute("aria-valuenow") !== roundedTemperature) {
+            ambientMeter.setAttribute("aria-valuenow", roundedTemperature);
+        }
+        const temperatureDescription = `${value} degrees Celsius, ${ambient.phase}`;
+        if (ambientMeter.getAttribute("aria-valuetext") !== temperatureDescription) {
+            ambientMeter.setAttribute("aria-valuetext", temperatureDescription);
+        }
     }
 
     function updateAdvancedAmbient() {
@@ -487,10 +500,21 @@
         const label = direction === "turning"
             ? "AT TURNING POINT"
             : `SWINGING ${direction.toUpperCase()}`;
-        pendulumMotionLabel.textContent = label;
-        pendulumMotionLabel.classList.toggle("is-left", direction === "left");
-        pendulumMotionLabel.classList.toggle("is-right", direction === "right");
-        pendulumMotionLabel.classList.toggle("is-turning", direction === "turning");
+        if (pendulumMotionLabel.textContent !== label) {
+            pendulumMotionLabel.textContent = label;
+        }
+        const isLeft = direction === "left";
+        const isRight = direction === "right";
+        const isTurning = direction === "turning";
+        if (pendulumMotionLabel.classList.contains("is-left") !== isLeft) {
+            pendulumMotionLabel.classList.toggle("is-left", isLeft);
+        }
+        if (pendulumMotionLabel.classList.contains("is-right") !== isRight) {
+            pendulumMotionLabel.classList.toggle("is-right", isRight);
+        }
+        if (pendulumMotionLabel.classList.contains("is-turning") !== isTurning) {
+            pendulumMotionLabel.classList.toggle("is-turning", isTurning);
+        }
     }
 
     function drawGear(x, y, radius, teeth, rotation, color) {
@@ -1274,8 +1298,6 @@
             -Math.PI + 0.28,
             Math.min(-0.28, sensor.angle + direction * 1.35 * delta)
         );
-        updateAmbient();
-        updateCuckooWeights();
         updateSensorReadings(delta);
     }
 
@@ -1761,6 +1783,8 @@
 
     window.addEventListener("resize", resizeCanvas);
     updateSoundToggle();
+    updateAmbient();
+    updateCuckooWeights();
     updateLevelDisplay();
     updateSensorReadings(0);
     resizeCanvas();
