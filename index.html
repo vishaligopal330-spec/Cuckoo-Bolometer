@@ -28,10 +28,9 @@
     <dialog class="instructions-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
         <p class="title-kicker">A NOTE FROM THE CLOCKMAKER</p>
         <h2 id="instructions-title">Instructions</h2>
-        <p>Press Play to set the pendulum in motion. Explore with A / D or the Left / Right arrows. Use 1 / 2 to select a bolometer node, then hold J / L or Up / Down to aim it toward a heat source. Stand beside a mechanical chime and press E to ring it.</p>
-        <p>Ambient temperature cycles between 12 °C and 36 °C, driving expansion as the attic warms and contraction as it cools.</p>
-        <p>Each chamber needs its heat source and a correctly timed chime strike. Watch the puzzle panel to coordinate the pendulum swing and ambient phase.</p>
-        <p>Use <strong>Pause game</strong> whenever you want to stop and take in the details.</p>
+        <p>This introductory level is all about finding warmth. Select Node 1 or 2. Node 1 searches the left chamber; Node 2 searches the right. Hold J / Up to aim left, or L / Down to aim right.</p>
+        <p>Follow each sensor's heat meter. When it reaches the source, that chamber will glow. The pendulum swings on its own, so watch it as you explore.</p>
+        <p>Move with A / D or the Left / Right arrows. Ring a nearby chime with E, or pause whenever you like.</p>
         <button id="close-instructions" type="button">Back to title</button>
     </dialog>
 
@@ -45,12 +44,13 @@
         <section class="game-panel" aria-label="Game area">
             <div class="game-toolbar">
                 <div>
-                    <p class="level-label">CHAMBER 01</p>
+                    <p class="level-label" id="level-label">LEVEL 1 · INTRODUCTION</p>
                     <h2>The Clockmaker's Attic</h2>
                 </div>
-                <p class="status" id="game-status" aria-live="polite">Ready to begin</p>
+                <p class="status" id="game-status" aria-live="polite">Find both hidden heat sources</p>
             </div>
 
+            <aside class="game-sidebar" aria-label="Level instruments and objective">
             <div class="sensor-readouts" aria-label="Two-node bolometer readings">
                 <section class="sensor-card is-selected" id="sensor-card-1" aria-labelledby="sensor-title-1">
                     <div class="sensor-card-heading">
@@ -93,19 +93,20 @@
                 </div>
             </section>
 
-            <section class="puzzle-objective" aria-label="Attic mechanism puzzle">
-                <div class="puzzle-copy">
-                    <p class="puzzle-kicker" id="puzzle-step">ATTIC MECHANISM · STEP 1 OF 4</p>
-                    <p class="puzzle-instruction" id="puzzle-instruction" aria-live="polite">Aim Node 1 at Chamber A to find its hidden heat source.</p>
+            <section class="level-objective" aria-label="Level 1 objective">
+                <div class="level-copy">
+                    <p class="level-kicker" id="level-step">LEVEL 1 · HEAT HUNT</p>
+                    <p class="level-instruction" id="level-instruction" aria-live="polite">Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat.</p>
                 </div>
-                <div class="puzzle-readiness">
+                <div class="level-readiness">
                     <span class="pendulum-state" id="pendulum-motion">SWINGING RIGHT</span>
-                    <span id="puzzle-progress-text">0 / 4 COMPLETE</span>
+                    <span id="level-progress-text">0 / 2 SOURCES FOUND</span>
                 </div>
-                <div class="puzzle-progress" id="puzzle-progress" role="progressbar" aria-label="Puzzle progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
-                    <span id="puzzle-progress-fill"></span>
+                <div class="level-progress" id="level-progress" role="progressbar" aria-label="Level 1 heat sources found" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+                    <span id="level-progress-fill"></span>
                 </div>
             </section>
+            </aside>
 
             <div class="canvas-frame">
                 <canvas id="game-canvas" aria-label="Explore the clockmaker's attic with the keyboard while a pendulum swings">
@@ -114,7 +115,7 @@
             </div>
 
             <div class="game-controls">
-                <p class="hint">Move: A / D. Select node: 1 / 2. Aim: J / L or Up / Down. Chime: E.</p>
+                <p class="hint">MOVE A / D · SELECT NODE 1 / 2 · AIM J / L OR ↑ / ↓ · CHIME E</p>
                 <button id="start-button" type="button">Start game</button>
             </div>
         </section>

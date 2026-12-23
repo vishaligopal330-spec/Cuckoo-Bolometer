@@ -42,8 +42,8 @@
     const pendulumAmplitude = 0.44;
     const pendulumFrequency = Math.sqrt(gravity / pendulumLength);
     const sensors = [
-        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 310 }, intensity: 0, detected: false },
-        { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false }
+        { id: 1, offsetX: -8, angle: -Math.PI / 2, source: { x: 347, y: 310 }, intensity: 0, detected: false, discovered: false },
+        { id: 2, offsetX: 8, angle: -Math.PI / 2, source: { x: 665, y: 320 }, intensity: 0, detected: false, discovered: false }
     ];
     const sensorCards = sensors.map((sensor) => ({
         card: document.getElementById(`sensor-card-${sensor.id}`),
@@ -65,15 +65,15 @@
         phase: "expanding",
         progress: 0.5
     };
-    const puzzle = {
-        stage: 0,
+    const level = {
         sourcesFound: [false, false]
     };
-    const puzzleStepLabel = document.getElementById("puzzle-step");
-    const puzzleInstruction = document.getElementById("puzzle-instruction");
-    const puzzleProgress = document.getElementById("puzzle-progress");
-    const puzzleProgressText = document.getElementById("puzzle-progress-text");
-    const puzzleProgressFill = document.getElementById("puzzle-progress-fill");
+    const levelLabel = document.getElementById("level-label");
+    const levelStepLabel = document.getElementById("level-step");
+    const levelInstruction = document.getElementById("level-instruction");
+    const levelProgress = document.getElementById("level-progress");
+    const levelProgressText = document.getElementById("level-progress-text");
+    const levelProgressFill = document.getElementById("level-progress-fill");
     const pendulumMotionLabel = document.getElementById("pendulum-motion");
     const sensorAimKeys = new Set();
     let activeSensorIndex = 0;
@@ -298,47 +298,18 @@
         );
     }
 
-    function updatePuzzleDisplay() {
-        const steps = [
-            {
-                label: "CHAMBER A · SENSOR CALIBRATION",
-                instruction: "Aim Node 1 at Chamber A to find its hidden heat source."
-            },
-            {
-                label: "CHAMBER A · TIMED CHIME",
-                instruction: "Ring the LEFT chime as the pendulum swings LEFT during EXPANSION."
-            },
-            {
-                label: "CHAMBER B · SENSOR CALIBRATION",
-                instruction: "Aim Node 2 at Chamber B to find its hidden heat source."
-            },
-            {
-                label: "CHAMBER B · TIMED CHIME",
-                instruction: "Ring the RIGHT chime as the pendulum swings RIGHT during CONTRACTION."
-            },
-            {
-                label: "ATTIC MECHANISM · COMPLETE",
-                instruction: "Both chambers are synchronized. The clockmaker's puzzle is solved!"
-            }
-        ];
-        const current = steps[puzzle.stage];
-        const completed = Math.min(puzzle.stage, 4);
-
-        puzzleStepLabel.textContent = current.label;
-        puzzleInstruction.textContent = current.instruction;
-        puzzleProgressText.textContent = `${completed} / 4 COMPLETE`;
-        puzzleProgressFill.style.width = `${completed * 25}%`;
-        puzzleProgress.setAttribute("aria-valuenow", String(completed));
-        puzzleProgress.setAttribute("aria-valuetext", `${completed} of 4 puzzle steps complete`);
-    }
-
-    function advancePuzzleProgress() {
-        if (puzzle.stage === 0 && puzzle.sourcesFound[0]) {
-            puzzle.stage = 1;
-        } else if (puzzle.stage === 2 && puzzle.sourcesFound[1]) {
-            puzzle.stage = 3;
-        }
-        updatePuzzleDisplay();
+    function updateLevelDisplay() {
+        const foundCount = level.sourcesFound.filter(Boolean).length;
+        const complete = foundCount === sensors.length;
+        levelLabel.textContent = complete ? "LEVEL 1 · COMPLETE" : "LEVEL 1 · INTRODUCTION";
+        levelStepLabel.textContent = complete ? "LEVEL 1 · COMPLETE" : "LEVEL 1 · HEAT HUNT";
+        levelInstruction.textContent = complete
+            ? "Wonderful work! Both heat sources are found. Watch the pendulum swing."
+            : "Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat.";
+        levelProgressText.textContent = `${foundCount} / 2 SOURCES FOUND`;
+        levelProgressFill.style.width = `${foundCount * 50}%`;
+        levelProgress.setAttribute("aria-valuenow", String(foundCount));
+        levelProgress.setAttribute("aria-valuetext", `${foundCount} of 2 heat sources found`);
     }
 
     function getPendulumDirection() {
@@ -802,24 +773,24 @@
             context.setLineDash([]);
             context.restore();
 
-            if (sensor.intensity > 0.62) {
-                const reveal = sensor.detected ? 0.8 : sensor.intensity * 0.35;
+            if (sensor.discovered || sensor.intensity > 0.62) {
+                const reveal = sensor.discovered ? 0.8 : sensor.intensity * 0.35;
                 const glow = context.createRadialGradient(
                     sensor.source.x,
                     sensor.source.y,
                     1,
                     sensor.source.x,
                     sensor.source.y,
-                    sensor.detected ? 38 : 28
+                    sensor.discovered ? 38 : 28
                 );
                 glow.addColorStop(0, `rgba(255, 207, 123, ${reveal})`);
                 glow.addColorStop(0.42, "rgba(255, 135, 62, 0.2)");
                 glow.addColorStop(1, "rgba(255, 135, 62, 0)");
                 context.beginPath();
                 context.fillStyle = glow;
-                context.arc(sensor.source.x, sensor.source.y, sensor.detected ? 38 : 28, 0, Math.PI * 2);
+                context.arc(sensor.source.x, sensor.source.y, sensor.discovered ? 38 : 28, 0, Math.PI * 2);
                 context.fill();
-                if (sensor.detected) {
+                if (sensor.discovered) {
                     context.fillStyle = "#fff0bd";
                     context.beginPath();
                     context.arc(sensor.source.x, sensor.source.y, 4, 0, Math.PI * 2);
@@ -1021,13 +992,12 @@
                 Math.sin(sensor.angle - targetAngle),
                 Math.cos(sensor.angle - targetAngle)
             );
-            const previousDetection = sensor.detected;
             sensor.intensity = Math.max(0, 1 - Math.abs(angleDifference) / 0.42);
             sensor.detected = sensor.intensity >= 0.9;
 
             const ui = sensorCards[i];
             const isSelected = i === activeSensorIndex;
-            const reading = sensor.detected
+            const reading = sensor.discovered
                 ? "HEAT SOURCE FOUND"
                 : sensor.intensity >= 0.62
                     ? "STRONG HEAT"
@@ -1037,7 +1007,7 @@
                             ? "FAINT SIGNAL"
                             : "SEARCHING";
             ui.card.classList.toggle("is-selected", isSelected);
-            ui.card.classList.toggle("is-detected", sensor.detected);
+            ui.card.classList.toggle("is-detected", sensor.discovered);
             ui.selection.textContent = isSelected ? "SELECTED" : "STANDBY";
             ui.direction.textContent = getSensorDirection(sensor.angle);
             ui.reading.textContent = reading;
@@ -1045,12 +1015,13 @@
             ui.meter.setAttribute("aria-valuetext", `${Math.round(sensor.intensity * 100)} percent`);
             ui.meterFill.style.width = `${Math.round(sensor.intensity * 100)}%`;
 
-            if (sensor.detected && !previousDetection) {
-                puzzle.sourcesFound[i] = true;
-                advancePuzzleProgress();
-                status.textContent = `Node ${sensor.id} detects a hidden heat source!`;
-            } else if (!sensor.detected && previousDetection) {
-                status.textContent = `Node ${sensor.id} lost the heat signal.`;
+            if (sensor.detected && !sensor.discovered) {
+                sensor.discovered = true;
+                level.sourcesFound[i] = true;
+                updateLevelDisplay();
+                status.textContent = level.sourcesFound.every(Boolean)
+                    ? "Both hidden heat sources found!"
+                    : `Heat found in Chamber ${i === 0 ? "A" : "B"}! Try the other node.`;
             }
         }
     }
@@ -1114,43 +1085,6 @@
         }
     }
 
-    function coordinatePuzzle(chime) {
-        if (puzzle.stage === 0) {
-            return "Aim Node 1 at Chamber A to reveal its heat before ringing the chime.";
-        }
-        if (puzzle.stage === 2) {
-            return "Aim Node 2 at Chamber B to reveal its heat before ringing the chime.";
-        }
-        if (puzzle.stage === 4) {
-            return "The attic puzzle is solved. The chime echoes through the workshop.";
-        }
-
-        const isFirstChamber = puzzle.stage === 1;
-        const expectedChimeId = isFirstChamber ? 1 : 2;
-        const requiredPhase = isFirstChamber ? "expanding" : "contracting";
-        const requiredDirection = isFirstChamber ? "left" : "right";
-        const chamberName = isFirstChamber ? "Chamber A" : "Chamber B";
-
-        if (chime.id !== expectedChimeId) {
-            return `Use the ${isFirstChamber ? "left" : "right"} chime for ${chamberName}.`;
-        }
-        if (ambient.phase !== requiredPhase) {
-            return `Wait for the attic to begin ${requiredPhase === "expanding" ? "expanding" : "contracting"}.`;
-        }
-        if (getPendulumDirection() !== requiredDirection) {
-            return `Wait for the pendulum to swing ${requiredDirection}.`;
-        }
-
-        puzzle.stage += 1;
-        advancePuzzleProgress();
-        if (puzzle.stage === 4) {
-            return "Both chambers synchronized! The attic puzzle is solved.";
-        }
-        return puzzle.stage === 3
-            ? `${chamberName} synchronized! Node 2 is ready; ring the right chime at the correct time.`
-            : `${chamberName} synchronized! Now tune Node 2 to Chamber B.`;
-    }
-
     function activateNearestChime() {
         let closestChime = null;
         let closestDistance = Infinity;
@@ -1172,7 +1106,7 @@
 
         closestChime.ringingUntil = scene.elapsed + chimeDuration;
         closestChime.nextAvailableAt = scene.elapsed + 0.55;
-        status.textContent = coordinatePuzzle(closestChime);
+        status.textContent = "The mechanical chime rings through the attic.";
         playChimeSound(closestChime.frequency).catch((error) => {
             status.textContent = "The chime rang, but the sound could not be played.";
             console.error("Could not play the mechanical chime.", error);
@@ -1276,7 +1210,7 @@
     });
 
     window.addEventListener("resize", resizeCanvas);
-    updatePuzzleDisplay();
+    updateLevelDisplay();
     updateSensorReadings();
     resizeCanvas();
 })();
