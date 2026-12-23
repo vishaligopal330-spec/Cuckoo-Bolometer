@@ -9,7 +9,31 @@
     <script src="script.js" defer></script>
 </head>
 <body>
-    <main class="game-shell">
+    <section class="start-screen" id="start-screen" aria-labelledby="title-screen-heading">
+        <div class="title-card">
+            <p class="title-kicker">A CLOCKWORK DETECTION GAME</p>
+            <h1 id="title-screen-heading">
+                Pendulum-Chime
+                <span>Bolometer</span>
+            </h1>
+            <p class="title-tagline">Where every tick uncovers a little more mystery.</p>
+            <div class="title-actions">
+                <button class="play-button" id="play-button" type="button">Play</button>
+                <button class="instructions-button" id="instructions-button" type="button">Instructions</button>
+            </div>
+            <p class="title-footnote">ENTER THE CLOCKMAKER'S ATTIC</p>
+        </div>
+    </section>
+
+    <dialog class="instructions-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
+        <p class="title-kicker">A NOTE FROM THE CLOCKMAKER</p>
+        <h2 id="instructions-title">Instructions</h2>
+        <p>Set the pendulum in motion and watch the old attic come alive. Follow its swing, study the clocks and gears, and keep an eye on the thermal response display.</p>
+        <p>Use <strong>Pause game</strong> whenever you want to stop and take in the details.</p>
+        <button id="close-instructions" type="button">Back to title</button>
+    </dialog>
+
+    <main class="game-shell" id="game-content" inert>
         <header class="game-header">
             <p class="eyebrow">A CLOCKWORK DETECTION GAME</p>
             <h1>Pendulum-Chime Bolometer</h1>
@@ -37,7 +61,7 @@
             </div>
         </section>
 
-        <footer>Use your instruments to trace the observatory's hidden heat source.</footer>
+        <footer>Use your instruments to trace the attic's hidden heat source.</footer>
     </main>
 </body>
 </html>

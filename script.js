@@ -4,11 +4,18 @@
     const canvas = document.getElementById("game-canvas");
     const status = document.getElementById("game-status");
     const startButton = document.getElementById("start-button");
+    const gameContent = document.getElementById("game-content");
+    const startScreen = document.getElementById("start-screen");
+    const playButton = document.getElementById("play-button");
+    const instructionsButton = document.getElementById("instructions-button");
+    const instructionsDialog = document.getElementById("instructions-dialog");
+    const closeInstructionsButton = document.getElementById("close-instructions");
     const context = canvas.getContext("2d");
 
     if (!context) {
         status.textContent = "Canvas is not available in this browser.";
         startButton.disabled = true;
+        playButton.disabled = true;
         return;
     }
 
@@ -475,6 +482,21 @@
             window.cancelAnimationFrame(scene.animationId);
             drawScene();
         }
+    });
+
+    playButton.addEventListener("click", () => {
+        startScreen.hidden = true;
+        gameContent.removeAttribute("inert");
+        startButton.click();
+        startButton.focus();
+    });
+
+    instructionsButton.addEventListener("click", () => {
+        instructionsDialog.showModal();
+    });
+
+    closeInstructionsButton.addEventListener("click", () => {
+        instructionsDialog.close();
     });
 
     window.addEventListener("resize", resizeCanvas);
