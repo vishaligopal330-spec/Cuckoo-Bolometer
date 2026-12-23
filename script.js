@@ -7,6 +7,7 @@
     const gameContent = document.getElementById("game-content");
     const startScreen = document.getElementById("start-screen");
     const playButton = document.getElementById("play-button");
+    const restartButton = document.getElementById("restart-button");
     const instructionsButton = document.getElementById("instructions-button");
     const instructionsDialog = document.getElementById("instructions-dialog");
     const closeInstructionsButton = document.getElementById("close-instructions");
@@ -38,7 +39,8 @@
         facing: 1,
         velocityX: 0,
         walkPhase: 0,
-        keys: new Set()
+        keys: new Set(),
+        targetX: null
     };
 
     const gravity = 980;
@@ -456,16 +458,16 @@
                 ? "Wonderful work! Both heat sources are found. Level 2 is now unlocked."
                 : "All four sources are found! You tracked the cuckoo weights through every heat phase."
             : level.number === 1
-                ? "Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat."
-                : "Node 1 detects during expansion; Node 2 during contraction. Nodes 3–4 track weights during heat pulses. Move A / D to reposition if a weight blocks your beam, then re-aim.";
+                ? "Node 1 scans left; Node 2 scans right. Select with 1 / 2 or click a node card. Aim with J / L, ↑ / ↓, or click the attic; click the floor to move."
+                : "Node 1 detects during expansion; Node 2 during contraction. Nodes 3–4 track weights during heat pulses. Select a node, follow its phase, and click the attic to aim. Click the floor or use A / D to reposition if blocked.";
         levelProgressText.textContent = `${foundCount} / ${activeCount} SOURCES FOUND`;
         levelProgressFill.style.width = `${(foundCount / activeCount) * 100}%`;
         levelProgress.setAttribute("aria-valuemax", String(activeCount));
         levelProgress.setAttribute("aria-valuenow", String(foundCount));
         levelProgress.setAttribute("aria-valuetext", `${foundCount} of ${activeCount} heat sources found`);
         controlHint.textContent = level.number === 1
-            ? "MOVE A / D · SELECT NODE 1 / 2 · AIM J / L OR ↑ / ↓ · CHIME E"
-            : "MOVE A / D · SELECT NODE 1–4 · AIM J / L OR ↑ / ↓ · CHIME E";
+            ? "MOVE A / D OR CLICK FLOOR · SELECT NODE 1 / 2 · AIM J / L OR CLICK ATTIC · CHIME E"
+            : "MOVE A / D OR CLICK FLOOR · SELECT NODE 1–4 · AIM J / L OR CLICK ATTIC · CHIME E";
         for (let i = 0; i < sensors.length; i += 1) {
             sensorCards[i].card.hidden = i >= activeCount;
         }
@@ -1241,7 +1243,18 @@
     function updatePlayer(delta) {
         const movingLeft = player.keys.has("arrowleft") || player.keys.has("a");
         const movingRight = player.keys.has("arrowright") || player.keys.has("d");
-        const direction = Number(movingRight) - Number(movingLeft);
+        let direction = Number(movingRight) - Number(movingLeft);
+        if (direction !== 0) {
+            player.targetX = null;
+        } else if (player.targetX !== null) {
+            const distanceToTarget = player.targetX - player.x;
+            if (Math.abs(distanceToTarget) < 4) {
+                player.targetX = null;
+                player.velocityX = 0;
+            } else {
+                direction = Math.sign(distanceToTarget);
+            }
+        }
         if (direction !== 0) {
             player.facing = direction;
         }
@@ -1252,12 +1265,20 @@
             player.velocityX = 0;
         }
 
-        const nextX = player.x + player.velocityX * delta;
+        let nextX = player.x + player.velocityX * delta;
+        if (player.targetX !== null && (player.targetX - player.x) * (player.targetX - nextX) <= 0) {
+            nextX = player.targetX;
+        }
         const collisionX = resolvePlayerCollisions(nextX);
         if (Math.abs(collisionX - nextX) > 0.01) {
             player.velocityX = 0;
+            player.targetX = null;
         }
         player.x = collisionX;
+        if (player.targetX !== null && Math.abs(player.x - player.targetX) < 1) {
+            player.targetX = null;
+            player.velocityX = 0;
+        }
         player.walkPhase += Math.abs(player.velocityX) * delta * 0.05;
     }
 
@@ -1370,6 +1391,7 @@
                 reading = "FAINT SIGNAL";
             }
             ui.card.classList.toggle("is-selected", isSelected);
+            ui.card.setAttribute("aria-pressed", String(isSelected));
             ui.card.classList.toggle("is-detected", sensor.discovered);
             ui.card.classList.toggle(
                 "is-locking",
@@ -1632,6 +1654,7 @@
         startAmbientAudio();
         player.x = 480;
         player.velocityX = 0;
+        player.targetX = null;
         player.keys.clear();
         sensorAimKeys.clear();
         activeSensorIndex = 0;
@@ -1655,6 +1678,72 @@
         updateLevelDisplay();
         status.textContent = "Level 2: track the weights, watch the temperature cycle, and reposition when a beam is blocked.";
         drawScene();
+    }
+
+    function selectSensor(index) {
+        if (!scene.started || index >= getActiveSensorCount()) {
+            return;
+        }
+        activeSensorIndex = index;
+        const sensor = sensors[index];
+        status.textContent = sensor.blocked
+            ? `Cuckoo weight blocks Node ${sensor.id}. Move A / D to clear its beam.`
+            : level.number === 2
+                ? `Node ${sensor.id} selected. Follow its temperature phase and build a steady lock.`
+                : `Node ${sensor.id} selected. Aim with J / L or Up / Down.`;
+        updateSensorReadings(0);
+        drawScene();
+    }
+
+    function restartGame() {
+        const wasStarted = scene.started;
+        window.cancelAnimationFrame(scene.animationId);
+        scene.started = wasStarted;
+        scene.elapsed = 0;
+        scene.lastFrame = 0;
+        scene.animationId = 0;
+        player.x = 480;
+        player.facing = 1;
+        player.velocityX = 0;
+        player.walkPhase = 0;
+        player.targetX = null;
+        player.keys.clear();
+        sensorAimKeys.clear();
+        activeSensorIndex = 0;
+        score.total = 0;
+        score.awards.clear();
+        scoreValue.textContent = "0";
+        level.number = 1;
+        level.sourcesFound = [false, false];
+        level.completionSoundPlayed = false;
+        sound.tickCount = 0;
+        sound.nextTickAt = 0;
+        sound.nextSwingAt = 0;
+        for (const sensor of sensors) {
+            sensor.angle = -Math.PI / 2;
+            sensor.intensity = 0;
+            sensor.lockProgress = 0;
+            sensor.detected = false;
+            sensor.discovered = false;
+            sensor.blocked = false;
+            sensor.blocker = null;
+        }
+        for (const chime of chimes) {
+            chime.ringingUntil = 0;
+            chime.nextAvailableAt = 0;
+        }
+        updateAmbient();
+        updateCuckooWeights();
+        updateLevelDisplay();
+        startButton.textContent = wasStarted ? "Pause game" : "Resume game";
+        status.textContent = "Fresh start. Find both hidden heat sources.";
+        drawScene();
+        if (wasStarted) {
+            if (sound.enabled && audioContext && audioContext.state === "running") {
+                startAmbientAudio();
+            }
+            scene.animationId = window.requestAnimationFrame(animate);
+        }
     }
 
     function animate(timestamp) {
@@ -1686,14 +1775,7 @@
         if (/^[1-4]$/.test(key) && Number(key) <= getActiveSensorCount()) {
             event.preventDefault();
             if (!event.repeat) {
-                activeSensorIndex = Number(key) - 1;
-                status.textContent = sensors[activeSensorIndex].blocked
-                    ? `Cuckoo weight blocks Node ${key}. Move A / D to clear its beam.`
-                    : level.number === 2
-                        ? `Node ${key} selected. Follow its temperature phase and build a steady lock.`
-                        : `Node ${key} selected. Aim with J / L or Up / Down.`;
-                updateSensorReadings(0);
-                drawScene();
+                selectSensor(Number(key) - 1);
             }
             return;
         }
@@ -1713,6 +1795,7 @@
             return;
         }
         event.preventDefault();
+        player.targetX = null;
         player.keys.add(key);
     });
 
@@ -1725,6 +1808,43 @@
     window.addEventListener("blur", () => {
         player.keys.clear();
         sensorAimKeys.clear();
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+        if (!scene.started || event.button !== 0) {
+            return;
+        }
+        const bounds = canvas.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) * scene.width / bounds.width;
+        const y = (event.clientY - bounds.top) * scene.height / bounds.height;
+        if (y >= player.floorY - 38) {
+            player.targetX = Math.max(34, Math.min(scene.width - 34, x));
+            status.textContent = "Walking to the marked spot. Click the attic to aim your selected node.";
+            return;
+        }
+        player.targetX = null;
+        const sensor = sensors[activeSensorIndex];
+        const originX = player.x + sensor.offsetX;
+        const originY = player.floorY - 38;
+        sensor.angle = Math.max(
+            -Math.PI + 0.28,
+            Math.min(-0.28, Math.atan2(y - originY, x - originX))
+        );
+        updateSensorReadings(0);
+        drawScene();
+    });
+
+    sensorCards.forEach((ui, index) => {
+        ui.card.setAttribute("role", "button");
+        ui.card.setAttribute("tabindex", "0");
+        ui.card.setAttribute("aria-pressed", String(index === activeSensorIndex));
+        ui.card.addEventListener("click", () => selectSensor(index));
+        ui.card.addEventListener("keydown", (event) => {
+            if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
+                event.preventDefault();
+                selectSensor(index);
+            }
+        });
     });
 
     startButton.addEventListener("click", () => {
@@ -1767,6 +1887,7 @@
     playButton.addEventListener("click", () => {
         startScreen.hidden = true;
         gameContent.removeAttribute("inert");
+        restartButton.hidden = false;
         startButton.click();
         startButton.focus();
     });
@@ -1780,6 +1901,7 @@
     });
 
     nextLevelButton.addEventListener("click", startLevelTwo);
+    restartButton.addEventListener("click", restartGame);
 
     window.addEventListener("resize", resizeCanvas);
     updateSoundToggle();
