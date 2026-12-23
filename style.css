@@ -687,6 +687,21 @@ h1 {
     background: linear-gradient(180deg, #c0ded1, #79a894);
 }
 
+#sound-toggle {
+    border-color: #786443;
+    background: linear-gradient(180deg, #383a35, #242b2c);
+    color: #ead9b9;
+}
+
+#sound-toggle:hover {
+    background: linear-gradient(180deg, #4a493d, #303735);
+}
+
+#sound-toggle[aria-pressed="false"] {
+    border-color: #5c6262;
+    color: #a9aaa3;
+}
+
 .hint {
     margin: 0;
     color: #b7b6af;
@@ -884,6 +899,7 @@ footer {
     }
 
     #next-level-button,
+    #sound-toggle,
     #start-button {
         flex: 1 1 0;
         padding: 8px 11px;

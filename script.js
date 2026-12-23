@@ -10,6 +10,7 @@
     const instructionsButton = document.getElementById("instructions-button");
     const instructionsDialog = document.getElementById("instructions-dialog");
     const closeInstructionsButton = document.getElementById("close-instructions");
+    const soundToggleButton = document.getElementById("sound-toggle");
     const context = canvas.getContext("2d");
     const scoreValue = document.getElementById("score-value");
     const activeNodeCountLabel = document.getElementById("active-node-count");
@@ -75,7 +76,7 @@
         progress: 0.5
     };
     const score = { total: 0, awards: new Set() };
-    const level = { number: 1, sourcesFound: [false, false] };
+    const level = { number: 1, sourcesFound: [false, false], completionSoundPlayed: false };
     const levelLabel = document.getElementById("level-label");
     const levelStepLabel = document.getElementById("level-step");
     const levelInstruction = document.getElementById("level-instruction");
@@ -104,6 +105,14 @@
         { left: 865, right: 883, top: 364, bottom: 396 }
     ];
     let audioContext = null;
+    const sound = {
+        enabled: true,
+        output: null,
+        pendulumNoise: null,
+        nextTickAt: 0,
+        nextSwingAt: 0,
+        tickCount: 0
+    };
 
     function resizeCanvas() {
         const bounds = canvas.getBoundingClientRect();
@@ -416,6 +425,10 @@
             } else {
                 awardPoints(250, "level-2-puzzle");
                 awardPoints(200, "level-2-complete");
+            }
+            if (!level.completionSoundPlayed) {
+                level.completionSoundPlayed = true;
+                playPuzzleCompletionSound(level.number).catch(reportAudioError);
             }
         }
         const levelName = `LEVEL ${level.number}`;
@@ -1409,18 +1422,104 @@
     }
 
     async function playChimeSound(frequency) {
-        if (typeof window.AudioContext !== "function") {
-            status.textContent = "The chime rang, but audio is unavailable in this browser.";
+        if (!sound.enabled) {
             return;
+        }
+        const context = await resumeAudio();
+        if (sound.enabled) {
+            scheduleBell(frequency, context.currentTime, 1, 1);
+        }
+    }
+
+    function getAudioContext() {
+        if (typeof window.AudioContext !== "function") {
+            throw new Error("Web Audio API is not supported in this browser.");
         }
         if (!audioContext) {
             audioContext = new window.AudioContext();
-        }
-        if (audioContext.state === "suspended") {
-            await audioContext.resume();
-        }
+            sound.output = audioContext.createGain();
+            sound.output.gain.setValueAtTime(sound.enabled ? 0.72 : 0, audioContext.currentTime);
+            sound.output.connect(audioContext.destination);
 
+            const noiseFrames = Math.floor(audioContext.sampleRate * 0.2);
+            sound.pendulumNoise = audioContext.createBuffer(1, noiseFrames, audioContext.sampleRate);
+            const noiseData = sound.pendulumNoise.getChannelData(0);
+            for (let i = 0; i < noiseData.length; i += 1) {
+                noiseData[i] = (Math.random() * 2 - 1) * (1 - i / noiseData.length);
+            }
+        }
+        return audioContext;
+    }
+
+    async function resumeAudio() {
+        if (!sound.enabled) {
+            return null;
+        }
+        const context = getAudioContext();
+        if (context.state === "suspended") {
+            await context.resume();
+        }
+        return context;
+    }
+
+    function startAmbientAudio() {
+        if (!scene.started || !sound.enabled || !audioContext || audioContext.state !== "running") {
+            return;
+        }
+        sound.nextTickAt = scene.elapsed + 0.25;
+        sound.nextSwingAt = scene.elapsed + Math.PI / pendulumFrequency;
+    }
+
+    function updateAmbientAudio() {
+        if (!scene.started || !sound.enabled || !audioContext || audioContext.state !== "running") {
+            return;
+        }
+        if (scene.elapsed >= sound.nextTickAt) {
+            playClockTick(sound.tickCount % 2 === 0);
+            sound.tickCount += 1;
+            sound.nextTickAt = scene.elapsed + 0.8;
+        }
+        if (scene.elapsed >= sound.nextSwingAt) {
+            playPendulumSwing();
+            sound.nextSwingAt = scene.elapsed + Math.PI / pendulumFrequency;
+        }
+    }
+
+    function playClockTick(isTick) {
         const now = audioContext.currentTime;
+        const oscillator = audioContext.createOscillator();
+        const envelope = audioContext.createGain();
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(isTick ? 1460 : 1120, now);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(0.024, now + 0.002);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        oscillator.connect(envelope);
+        envelope.connect(sound.output);
+        oscillator.start(now);
+        oscillator.stop(now + 0.05);
+    }
+
+    function playPendulumSwing() {
+        const now = audioContext.currentTime;
+        const noise = audioContext.createBufferSource();
+        const filter = audioContext.createBiquadFilter();
+        const envelope = audioContext.createGain();
+        noise.buffer = sound.pendulumNoise;
+        noise.playbackRate.setValueAtTime(0.72, now);
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(780, now);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(0.028, now + 0.035);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        noise.connect(filter);
+        filter.connect(envelope);
+        envelope.connect(sound.output);
+        noise.start(now);
+        noise.stop(now + 0.21);
+    }
+
+    function scheduleBell(frequency, startAt, volumeScale, decayScale) {
         const partials = [
             { ratio: 1, volume: 0.2, decay: 2.2 },
             { ratio: 2.76, volume: 0.075, decay: 1.4 },
@@ -1428,17 +1527,46 @@
         ];
         for (const partial of partials) {
             const oscillator = audioContext.createOscillator();
-            const gain = audioContext.createGain();
+            const envelope = audioContext.createGain();
+            const decay = partial.decay * decayScale;
             oscillator.type = "sine";
-            oscillator.frequency.setValueAtTime(frequency * partial.ratio, now);
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.exponentialRampToValueAtTime(partial.volume, now + 0.01);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + partial.decay);
-            oscillator.connect(gain);
-            gain.connect(audioContext.destination);
-            oscillator.start(now);
-            oscillator.stop(now + partial.decay + 0.02);
+            oscillator.frequency.setValueAtTime(frequency * partial.ratio, startAt);
+            envelope.gain.setValueAtTime(0.0001, startAt);
+            envelope.gain.exponentialRampToValueAtTime(partial.volume * volumeScale, startAt + 0.01);
+            envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + decay);
+            oscillator.connect(envelope);
+            envelope.connect(sound.output);
+            oscillator.start(startAt);
+            oscillator.stop(startAt + decay + 0.02);
         }
+    }
+
+    async function playPuzzleCompletionSound(levelNumber) {
+        if (!sound.enabled) {
+            return;
+        }
+        const context = await resumeAudio();
+        if (!sound.enabled) {
+            return;
+        }
+        const notes = levelNumber === 2
+            ? [523.25, 659.25, 783.99, 1046.5]
+            : [523.25, 659.25, 783.99];
+        const firstNoteAt = context.currentTime;
+        for (let i = 0; i < notes.length; i += 1) {
+            const lastNote = i === notes.length - 1;
+            scheduleBell(notes[i], firstNoteAt + i * 0.17, 0.42, lastNote ? 1.4 : 0.7);
+        }
+    }
+
+    function reportAudioError(error) {
+        status.textContent = "Sound could not start. Check browser audio permissions or turn sound off.";
+        console.error("Could not start game audio.", error);
+    }
+
+    function updateSoundToggle() {
+        soundToggleButton.textContent = sound.enabled ? "Sound: On" : "Sound: Off";
+        soundToggleButton.setAttribute("aria-pressed", String(sound.enabled));
     }
 
     function activateNearestChime() {
@@ -1476,8 +1604,10 @@
 
         level.number = 2;
         level.sourcesFound = [false, false, false, false];
+        level.completionSoundPlayed = false;
         scene.elapsed = 0;
         scene.lastFrame = 0;
+        startAmbientAudio();
         player.x = 480;
         player.velocityX = 0;
         player.keys.clear();
@@ -1516,6 +1646,7 @@
         scene.elapsed += delta;
         updateAmbient();
         updateCuckooWeights();
+        updateAmbientAudio();
         updatePlayer(delta);
         updateSensors(delta);
         scene.lastFrame = timestamp;
@@ -1580,6 +1711,7 @@
             status.textContent = "The pendulum is listening...";
             startButton.textContent = "Pause game";
             scene.lastFrame = 0;
+            resumeAudio().then(startAmbientAudio).catch(reportAudioError);
             scene.animationId = window.requestAnimationFrame(animate);
         } else {
             status.textContent = "Game paused";
@@ -1589,6 +1721,24 @@
             player.velocityX = 0;
             window.cancelAnimationFrame(scene.animationId);
             drawScene();
+        }
+    });
+
+    soundToggleButton.addEventListener("click", () => {
+        sound.enabled = !sound.enabled;
+        updateSoundToggle();
+        if (audioContext && sound.output) {
+            sound.output.gain.setTargetAtTime(
+                sound.enabled ? 0.72 : 0,
+                audioContext.currentTime,
+                0.025
+            );
+        }
+        if (sound.enabled) {
+            status.textContent = "Sound is on.";
+            resumeAudio().then(startAmbientAudio).catch(reportAudioError);
+        } else {
+            status.textContent = "Sound is off.";
         }
     });
 
@@ -1610,6 +1760,7 @@
     nextLevelButton.addEventListener("click", startLevelTwo);
 
     window.addEventListener("resize", resizeCanvas);
+    updateSoundToggle();
     updateLevelDisplay();
     updateSensorReadings(0);
     resizeCanvas();
