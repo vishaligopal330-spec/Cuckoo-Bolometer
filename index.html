@@ -58,6 +58,10 @@
 
             <aside class="game-sidebar" aria-label="Level instruments and objective">
             <div class="sensor-readouts" aria-label="Bolometer node readings">
+                <div class="sensor-readouts-heading">
+                    <span>SENSOR STATUS</span>
+                    <span id="active-node-count">2 ACTIVE NODES</span>
+                </div>
                 <section class="sensor-card is-selected" id="sensor-card-1" aria-labelledby="sensor-title-1">
                     <div class="sensor-card-heading">
                         <span id="sensor-title-1">NODE 1</span>
@@ -106,7 +110,7 @@
 
             <section class="ambient-panel is-expanding" id="ambient-panel" aria-label="Attic ambient temperature">
                 <div class="ambient-copy">
-                    <span class="ambient-label">ATTIC AMBIENT</span>
+                    <span class="ambient-label">ATTIC TEMPERATURE</span>
                     <strong id="ambient-temperature">24.0 °C</strong>
                     <span class="ambient-phase" id="ambient-phase">EXPANDING · WARMING</span>
                 </div>
@@ -123,6 +127,7 @@
 
             <section class="level-objective" aria-label="Level objective">
                 <div class="level-copy">
+                    <p class="objective-label">PUZZLE OBJECTIVE</p>
                     <p class="level-kicker" id="level-step">LEVEL 1 · HEAT HUNT</p>
                     <p class="level-instruction" id="level-instruction" aria-live="polite">Node 1 scans left; Node 2 scans right. Select with 1 / 2. Aim left with J / ↑, right with L / ↓. Fill the meter to find heat.</p>
                 </div>
@@ -130,7 +135,7 @@
                     <span class="pendulum-state" id="pendulum-motion">SWINGING RIGHT</span>
                     <span id="level-progress-text">0 / 2 SOURCES FOUND</span>
                 </div>
-                <div class="level-progress" id="level-progress" role="progressbar" aria-label="Level heat sources found" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+                <div class="level-progress" id="level-progress" role="progressbar" aria-label="Puzzle progress: heat sources found" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
                     <span id="level-progress-fill"></span>
                 </div>
             </section>

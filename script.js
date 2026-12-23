@@ -12,6 +12,7 @@
     const closeInstructionsButton = document.getElementById("close-instructions");
     const context = canvas.getContext("2d");
     const scoreValue = document.getElementById("score-value");
+    const activeNodeCountLabel = document.getElementById("active-node-count");
 
     if (!context) {
         status.textContent = "Canvas is not available in this browser.";
@@ -408,6 +409,7 @@
         const foundCount = level.sourcesFound.filter(Boolean).length;
         const activeCount = getActiveSensorCount();
         const complete = foundCount === activeCount;
+        activeNodeCountLabel.textContent = `${activeCount} ACTIVE NODES`;
         if (complete) {
             if (level.number === 1) {
                 awardPoints(150, "level-1-complete");
