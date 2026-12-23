@@ -37,6 +37,8 @@
         keys: new Set()
     };
 
+    const gravity = 980;
+
     function resizeCanvas() {
         const bounds = canvas.getBoundingClientRect();
         const pixelRatio = window.devicePixelRatio || 1;
@@ -313,19 +315,45 @@
         drawWallClock(166, 218, 66, Math.PI * 0.25, "1886");
         drawWallClock(801, 205, 79, Math.PI * 0.7, "MIDNIGHT");
 
-        context.strokeStyle = "#b18951";
+        drawClockPendulum(166, 297, 44, 0.28, 0);
+        drawClockPendulum(801, 300, 42, 0.34, Math.PI * 0.58);
+    }
+
+    function drawClockPendulum(pivotX, pivotY, length, amplitude, phase) {
+        const frequency = Math.sqrt(gravity / length);
+        const angle = Math.sin(scene.elapsed * frequency + phase) * amplitude;
+        const bobX = pivotX + Math.sin(angle) * length;
+        const bobY = pivotY + Math.cos(angle) * length;
+
+        context.save();
+        context.fillStyle = "#d8ad67";
+        context.beginPath();
+        context.arc(pivotX, pivotY, 4, 0, Math.PI * 2);
+        context.fill();
+
+        context.lineCap = "round";
+        context.strokeStyle = "#342317";
         context.lineWidth = 5;
         context.beginPath();
-        context.moveTo(166, 297);
-        context.lineTo(166, 336);
+        context.moveTo(pivotX, pivotY);
+        context.lineTo(bobX, bobY);
         context.stroke();
-        const smallBob = context.createRadialGradient(159, 339, 2, 166, 342, 15);
-        smallBob.addColorStop(0, "#efd28c");
-        smallBob.addColorStop(1, "#80552e");
-        context.fillStyle = smallBob;
+        context.strokeStyle = "#b18951";
+        context.lineWidth = 2;
+        context.stroke();
+
+        const bob = context.createRadialGradient(bobX - 4, bobY - 5, 2, bobX, bobY, 16);
+        bob.addColorStop(0, "#f2d48f");
+        bob.addColorStop(0.55, "#c18e4e");
+        bob.addColorStop(1, "#69431f");
+        context.fillStyle = bob;
         context.beginPath();
-        context.ellipse(166, 342, 13, 18, 0, 0, Math.PI * 2);
+        context.ellipse(bobX, bobY, 11, 15, angle * 0.3, 0, Math.PI * 2);
         context.fill();
+        context.strokeStyle = "#e3bb72";
+        context.lineWidth = 1.5;
+        context.stroke();
+        context.restore();
     }
 
     function drawWorkshopDecor() {
@@ -400,7 +428,8 @@
         const anchorX = scene.width / 2;
         const anchorY = 146;
         const length = 252;
-        const angle = Math.sin(scene.elapsed * 1.6) * 0.44;
+        const frequency = Math.sqrt(gravity / length);
+        const angle = Math.sin(scene.elapsed * frequency) * 0.44;
         const bobX = anchorX + Math.sin(angle) * length;
         const bobY = anchorY + Math.cos(angle) * length;
 
